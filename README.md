@@ -1,2 +1,2 @@
-# cedenoyhamly-sudo.github.io
+# glasschapel.list-sudo.github.io
 list de niveles y tabla de jugadores de gd, comunidad GCM, Demon list 
