@@ -70,7 +70,7 @@ article[data-ver]{cursor:pointer}
 #msgs{max-height:50vh;overflow:auto}
 iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:14px}
 </style></head><body><main>
-<header><h1>Glass Chapel List</h1><span><small id="quien">Conectando…</small> <button data-do="login" id="login">Entrar con Google</button></span></header>
+<header><h1>Glass Chapel List</h1><span><small id="quien">Conectando…</small> <button data-do="login" id="login">Entrar / Crear cuenta</button></span></header>
 <nav id="nav"></nav><section id="v"></section></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -130,7 +130,7 @@ const L={niveles:'Chapel List',challenges:'Challenge GCM List',pasados:'Todos lo
  if(tab=='chat')h+=miembro||admin?`<div id="msgs">${chat.map(m=>`<article><div class="i"><small>${e(m.nombre)}</small>${e(m.texto)}</div>${admin?`<button data-do="delmsg" data-id="${m.id}">Borrar</button>`:''}</article>`).join('')||'<p>Sin mensajes todavía.</p>'}</div><input id="txt" maxlength="300" placeholder="Escribe un mensaje" value="${e(borrador)}"><button data-do="enviar">Enviar</button>`:`<p>${ban?'Estás baneado.':'El chat es para miembros aprobados.'}</p>`;
  if(tab=='jugadores')h+=jugadores().map(ficha).join('')||'<p>Los jugadores aparecen al añadir verificadores o victors.</p>';
  if(tab=='perfil'){const p=D.perfiles.find(x=>x.id==uid)||{},l=jugadores(),i=l.findIndex(j=>j.nom.toLowerCase()==String(p.nick||'').toLowerCase());
-  h+=uid?`${p.nick?ficha(i<0?{nom:p.nick,p:0}:l[i],i):''}<label>Fondo de pantalla<input type="file" id="fondo" accept="image/*"></label><label>Banner<input type="file" id="banner" accept="image/*"></label><label>Nombre de jugador<input id="nick" value="${e(p.nick)}"></label><label>Cuenta de GD (opcional)<input id="gd" value="${e(p.gd)}"></label><label>WhatsApp: número o usuario (opcional, solo lo ven los admins)<input id="wa" value="${e(contactos[uid])}"></label><label>Descripción<input id="bio" value="${e(p.bio)}"></label><button data-do="perfil">Guardar perfil</button>`:'<p>Entra con Google para tener perfil.</p>'}
+  h+=uid?`${p.nick?ficha(i<0?{nom:p.nick,p:0}:l[i],i):''}<label>Fondo de pantalla<input type="file" id="fondo" accept="image/*"></label><label>Banner<input type="file" id="banner" accept="image/*"></label><label>Nombre de jugador<input id="nick" value="${e(p.nick)}"></label><label>Cuenta de GD (opcional)<input id="gd" value="${e(p.gd)}"></label><label>WhatsApp: número o usuario (opcional, solo lo ven los admins)<input id="wa" value="${e(contactos[uid])}"></label><label>Descripción<input id="bio" value="${e(p.bio)}"></label><button data-do="perfil">Guardar perfil</button>`:'<p>Entra con tu cuenta para tener perfil.</p>'}
  if(tab=='admin'&&admin){const n=edit?D[edit.k].find(x=>x.id==edit.id)||{}:{};
   h+=`<h2>${edit?'Editar':'Añadir'}</h2><label><input type="radio" name="k" value="niveles" style="width:auto" ${!edit||edit.k=='niveles'?'checked':''}> Chapel</label> <label><input type="radio" name="k" value="challenges" style="width:auto" ${edit?.k=='challenges'?'checked':''}> Challenge</label> <label><input type="radio" name="k" value="pasados" style="width:auto" ${edit?.k=='pasados'?'checked':''}> Todos los niveles</label>`+
   [['nombre','Nombre'],['creador','Creador'],['verificador','Verificador'],['victors','Victors (separados por comas)'],['video','Enlace de YouTube (https://)'],['idgd','ID del nivel'],['desc','Descripción'],['pos','Puesto']].map(([f,t])=>`<label>${t}<input id="f_${f}" value="${e(n[f])}"></label>`).join('')+
@@ -143,6 +143,7 @@ const L={niveles:'Chapel List',challenges:'Challenge GCM List',pasados:'Todos lo
  if(tab=='admin'&&admin)h+=`<h3>Reglas</h3><textarea id="reglas" rows="8" style="width:100%">${e(reglas)}</textarea><button data-do="reglas">Guardar reglas</button>`;
  if(['niveles','challenges','pasados'].includes(tab))h=`<input id="busca" placeholder="Buscar nivel o jugador" value="${e(busca)}">`+h;
  if(n)h=h.replace(/^<input id="busca"[^>]*>/,'');
+ if(tab=='entrar')h=(msg?`<p role="status">${e(msg)}</p>`:'')+'<h2>Entrar o crear cuenta</h2><label>Nombre (solo para crear cuenta)<input id="c_nombre"></label><label>Correo<input id="c_correo" type="email"></label><label>Contraseña (mínimo 6)<input id="c_clave" type="password"></label><button data-do="iniciar">Entrar</button> <button data-do="crear">Crear cuenta</button>';
  $('#v').innerHTML=h;filtrar();if(foco=='txt'||foco=='busca')$('#'+foco)?.focus();if($('#msgs'))$('#msgs').scrollTop=1e9}
 async function leerChat(){if(tab!='chat'||!sb||!(miembro||admin))return;const r=await sb.from('chat').select().order('id',{ascending:false}).limit(50);if(r.error)return;const l=r.data.reverse();if(JSON.stringify(l)!=JSON.stringify(chat)){chat=l;render()}}
 setInterval(leerChat,4000);
@@ -160,7 +161,7 @@ document.addEventListener('click',async ev=>{const art=ev.target.closest('articl
  if(a=='borrar'&&b.textContent!='¿Seguro?'){b.textContent='¿Seguro?';return}
  if(a=='editar'){edit={k,id};render();return scrollTo(0,0)}
  if(a=='nuevo'){edit=null;return render()}
- if(a=='login'){if(!db){msg='Falta configurar Supabase.';return render()}return uid?auth.signOut():auth.entrar().catch(x=>{msg='No se pudo entrar: '+x.message;render()})}
+ if(a=='login'){if(!db){msg='Falta configurar Supabase.';return render()}if(uid)return auth.signOut();tab='entrar';msg='';ver=null;return render()}
  if(!db){msg='Sin conexión con la base de datos.';return render()}
  b.disabled=true;
  try{
@@ -171,6 +172,11 @@ document.addEventListener('click',async ev=>{const art=ev.target.closest('articl
    await db.doc('perfiles/'+uid).set(d);
    await db.doc('contactos/'+uid).set({wa})}
   if(a=='reglas')await db.doc('config/reglas').set({texto:$('#reglas').value.trim()});
+  if(a=='iniciar'||a=='crear'){const email=$('#c_correo').value.trim(),password=$('#c_clave').value,full_name=$('#c_nombre').value.trim();
+   if(a=='crear'&&!full_name)throw new Error('Escribe tu nombre.');
+   const r=a=='crear'?await sb.auth.signUp({email,password,options:{data:{full_name}}}):await sb.auth.signInWithPassword({email,password});
+   if(r.error)throw r.error;if(!r.data.session)throw new Error('Falta desactivar Confirm email en Supabase.');
+   tab='perfil';msg='';return render()}
   if(a=='enviar'){const texto=borrador.trim();b.disabled=false;if(!texto)return;const r=await sb.from('chat').insert({texto});if(r.error)throw r.error;borrador='';msg='';await leerChat();return render()}
   if(a=='delmsg'){const r=await sb.from('chat').delete().eq('id',id);if(r.error)throw r.error;await leerChat()}
   if(a=='ban')await db.doc('miembros/'+id).update({ban:!miembros.find(m=>m.id==id).ban});
@@ -212,7 +218,7 @@ try{
    if(!(await r.get()).exists)await r.set({nombre:u.displayName||'Sin nombre',correo:u.email||'',ok:false});
    parar=r.onSnapshot(s=>{const d=s.data();ban=!!d?.ban;miembro=!!d?.ok&&!ban;render()},fallo)}
   $('#quien').textContent=u?u.displayName+(owner?' (owner)':admin?' (mod)':''):'Sin sesión';
-  $('#login').textContent=u?'Salir':'Entrar con Google';
+  $('#login').textContent=u?'Salir':'Entrar / Crear cuenta';
   if(!admin&&tab=='admin')tab='niveles';render()});
 }catch(x){msg='Falta configurar Supabase: '+x.message;render()}
 </script></body></html>
