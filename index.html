@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Glass Chapel List</title>
+<meta name="claude:search" content="Ranking de niveles, challenges y jugadores de la comunidad Glass Chapel, al estilo Demon List. Perfiles, puntos y panel de administración en azul marino oscuro.">
+<style>
+/* ===== 1. COLORES: cambia aquí el tema ===== */
+:root {
+  color-scheme: dark;
+  --escritorio: #071336;   /* fondo de la página */
+  --ventana: #0f1c44;      /* interior de la ventana */
+  --borde: #1c5be0;        /* marco azul */
+  --barra1: #3a8cff;       /* barra de título (arriba) */
+  --barra2: #0847c4;       /* barra de título (abajo) */
+  --verde: #3c9b35;        /* pestaña activa */
+  --texto: #eef3ff;
+  --suave: #a9b9e6;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0);
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--escritorio); color: var(--texto); font: 14px Tahoma, Verdana, sans-serif; }
+
+/* ===== 2. VENTANA Y BARRA DE TÍTULO ===== */
+main { max-width: 660px; margin: 14px auto; background: var(--ventana); border: 3px solid var(--borde); border-radius: 9px 9px 3px 3px; }
+header { padding: 8px 10px; background: linear-gradient(var(--barra1), var(--barra2) 45%, var(--barra1)); border-radius: 5px 5px 0 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+h1 { font: bold 17px "Trebuchet MS", sans-serif; margin: 0; text-shadow: 1px 1px #00246b; }
+header small { color: var(--texto); }
+nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; border-bottom: 1px solid var(--borde); }
+section { padding: 10px; }
+
+/* ===== 3. BOTONES Y CASILLAS ===== */
+button, input { font: inherit; border-radius: 3px; padding: 8px 10px; }
+button { cursor: pointer; color: #0b1a45; border: 1px solid #00337a; background: linear-gradient(#fff, #d6dcf0); }
+button:hover { box-shadow: inset 0 0 0 2px #f7b43c; }
+nav button { flex: 1; }
+nav button.on { background: linear-gradient(#69c95f, var(--verde)); color: #fff; font-weight: bold; }
+input { width: 100%; margin: 4px 0; background: #081232; color: var(--texto); border: 1px solid #5c86d6; }
+
+/* ===== 4. TARJETAS DE LAS LISTAS ===== */
+article { display: flex; gap: 10px; align-items: center; background: #142658; border: 1px solid #3565c4; border-radius: 3px; padding: 9px; margin: 8px 0; }
+.th { width: 96px; height: 62px; flex: none; object-fit: cover; background: #233a78; border: 2px solid #dfe6fa; }
+.n { font: bold 20px "Trebuchet MS", sans-serif; min-width: 34px; color: #ffd45c; }
+.i { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+small { color: var(--suave); display: block; }
+a { color: #8fc0ff; }
+.ficha { position: relative; min-height: 110px; margin: 8px 0; display: flex; align-items: flex-end; overflow: hidden; border: 2px solid var(--borde); background: #142658; }
+.ficha img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ficha div { position: relative; width: 100%; padding: 8px; background: rgba(4, 10, 35, .78); }
+.ficha span { display: block; }
+.perfil { margin: 8px 0; }
+.perfil .ficha { margin: 0; }
+.banner { display: block; width: 100%; aspect-ratio: 16/5; object-fit: cover; }
+body{background:#000}
+main{background:#111;border-color:#555;border-radius:18px;overflow:hidden}
+header{background:linear-gradient(#5a5a5a,#111 50%,#333);border-radius:0}
+nav{border-color:#333;justify-content:center}
+button,input,textarea{border-radius:14px}
+button{background:linear-gradient(#444,#1b1b1b);color:#fff;border-color:#666;transition:transform .15s}
+button:active{transform:scale(.93)}
+nav button.on{background:linear-gradient(#777,#2c2c2c)}
+input,textarea{background:#000;color:#fff;border:1px solid #555}
+article,.ficha,.banner{background:#1c1c1c;border-color:#444;border-radius:14px}
+article[data-ver]{cursor:pointer}
+.th{border-color:#777;border-radius:10px;background:#333}
+.anima>*{animation:sube .3s ease-out}
+@keyframes sube{from{opacity:0;transform:translateY(12px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#msgs{max-height:50vh;overflow:auto}
+iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:14px}
+</style></head><body><main>
+<header><h1>Glass Chapel List</h1><span><small id="quien">Conectando…</small> <button data-do="login" id="login">Entrar con Google</button></span></header>
+<nav id="nav"></nav><section id="v"></section></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// ===== PEGA AQUÍ TUS DATOS DE SUPABASE =====
+const SUPA_URL = "PEGA_AQUI";
+const SUPA_KEY = "PEGA_AQUI"; // clave anon o publishable, NUNCA la service_role o secret
+
+// ===== CONEXIÓN CON SUPABASE =====
+let sb;const oyentes=new Set();
+const ok=r=>{if(r.error)throw r.error;return r.data};
+function escuchar(leer,cb,mal){const f=async()=>{try{await cb(await leer())}catch(x){mal&&mal(x)}};oyentes.add(f);f();return()=>oyentes.delete(f)}
+const refrescar=()=>oyentes.forEach(f=>f());
+function doc(ruta){const[t,id]=ruta.split('/');
+ const get=async()=>{const d=ok(await sb.from(t).select('data').eq('id',id).maybeSingle());return{id,exists:!!d,data:()=>d?.data}};
+ const set=async data=>{ok(await sb.from(t).upsert({id,data}));refrescar()};
+ return{get,set,update:async c=>set({...(await get()).data(),...c}),
+  delete:async()=>{ok(await sb.from(t).delete().eq('id',id));refrescar()},
+  onSnapshot:(cb,mal)=>escuchar(get,cb,mal)}}
+const base={doc,collection:t=>({onSnapshot:(cb,mal)=>escuchar(async()=>({docs:ok(await sb.from(t).select()).map(r=>({id:r.id,data:()=>r.data}))}),cb,mal)})};
+const auth={
+ signOut:()=>sb.auth.signOut(),
+ async entrar(){ok(await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}}))},
+ cambio(cb){let antes;sb.auth.onAuthStateChange((_,se)=>{const u=se?.user;if(antes===(u?.id||null))return;antes=u?.id||null;
+  setTimeout(()=>cb(u?{uid:u.id,email:u.email,displayName:u.user_metadata?.full_name||u.email}:null))})}};
+// ===== 5. DATOS Y AJUSTES =====
+const $=s=>document.querySelector(s);
+const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let db,assets,uid,admin=false,tab='niveles',edit=null,msg='';
+const D={pasados:[],niveles:[],challenges:[],perfiles:[]};let cfg={niveles:250,challenges:100,caida:7};
+// ===== 6. PUNTOS Y RANKING =====
+const orden=k=>[...D[k]].sort((a,b)=>a.pos-b.pos);
+const pts=(k,i)=>Math.round(cfg[k]*Math.pow(1-cfg.caida/100,i));
+const lista=s=>String(s||'').split(',').map(x=>x.trim()).filter(Boolean);
+function jugadores(){const m={};for(const k of['niveles','challenges'])orden(k).forEach((n,i)=>{
+ const hechos=new Map([n.verificador,...lista(n.victors)].filter(Boolean).map(x=>[x.trim().toLowerCase(),x.trim()]));
+ hechos.forEach((nom,key)=>{m[key]??={nom,p:0,h:[]};m[key].p+=pts(k,i);m[key].h.push(n.nombre)})});
+ return Object.values(m).sort((a,b)=>b.p-a.p)}
+// ===== 7. LO QUE SE VE EN CADA PESTAÑA =====
+// Tarjeta de perfil: fondo, nombre, puesto, puntos y hardest
+function ficha(j,i){
+ const q=j.nom.toLowerCase(),p=D.perfiles.find(x=>String(x.nick||'').toLowerCase()==q)||{};
+ const hechos=orden('niveles').filter(n=>[n.verificador,...lista(n.victors)].some(x=>String(x||'').trim().toLowerCase()==q)).map(n=>n.nombre);
+ const ch=orden('challenges').filter(n=>[n.verificador,...lista(n.victors)].some(x=>String(x||'').trim().toLowerCase()==q)).map(n=>n.nombre);
+ return `<div class="perfil">${p.banner?`<img class="banner" alt="" src="${e(p.banner)}">`:''}<div class="ficha">${p.fondo?`<img alt="" src="${e(p.fondo)}">`:''}<div><b>${i<0?'Sin puesto':'#'+(i+1)} ${e(j.nom)}</b><span>${j.p} puntos</span><span>Hardest: ${e(hechos[0]||'ninguno')}</span><span>Niveles completados (${hechos.length}): ${e(hechos.join(', ')||'ninguno')}</span><span>Hardest challenge: ${e(ch[0]||'ninguno')}</span><span>Challenges completados (${ch.length}): ${e(ch.join(', ')||'ninguno')}</span>${p.gd?`<span>Cuenta GD: ${e(p.gd)}</span>`:''}${p.bio?`<span>${e(p.bio)}</span>`:''}</div></div></div>`}
+// ===== VERIFICACIÓN DE MIEMBROS =====
+let ver=null,owner=false,ban=false,roles={},chat=[],borrador='',antes='',busca='',reglas='',miembros=[],miembro=false,parar=null,contactos={},pararC=null,pararR=null;
+function render(){
+const L={niveles:'Chapel List',challenges:'Challenge GCM List',pasados:'Todos los niveles'},foco=document.activeElement.id;
+ const tabs=[['niveles','Listas'],['jugadores','Jugadores'],['chat','Chat'],['perfil','Mi perfil'],['reglas','Reglas']];if(admin)tabs.push(['admin','Admin']);
+ $('#nav').innerHTML=tabs.map(([k,t])=>`<button data-tab="${k}" class="${k==tab||(k=='niveles'&&L[tab])?'on':''}">${t}</button>`).join('')+(L[tab]?'<div style="width:100%;display:flex;gap:4px">'+Object.entries(L).map(([k,t])=>`<button data-tab="${k}" class="${k==tab?'on':''}">${t}</button>`).join('')+'</div>':'');
+ $('#v').className=antes==tab+ver?'':'anima';antes=tab+ver;
+ let h=msg?`<p role="status">${e(msg)}</p>`:'';
+ if(D[tab]&&tab!='perfiles')h+=orden(tab).map((n,i)=>`<article data-ver="${e(n.id)}"><span class="n">${i+1}</span>${n.img?`<img class="th" alt="" src="${e(n.img)}">`:'<div class="th"></div>'}<div class="i"><b>${e(n.nombre)}</b>${tab=='pasados'?`<small>de ${e(n.creador)}. Pasado por: ${e(n.victors||'nadie')}</small>`:`<small>de ${e(n.creador)}, verificado por ${e(n.verificador)}</small><small>${pts(tab,i)} puntos. Victors: ${e(n.victors||'ninguno')}</small>`}${/^https:\/\//.test(n.video)?`<a href="${e(n.video)}" target="_blank" rel="noopener">Ver vídeo</a>`:''}</div></article>`).join('')||'<p>Todavía no hay nada. Un admin puede añadirlo desde Admin.</p>';
+ const n=L[tab]&&ver&&D[tab].find(x=>x.id==ver);
+ if(n){const i=orden(tab).findIndex(x=>x.id==ver),q=[...new Set([n.verificador,...lista(n.victors)].filter(Boolean))],yt=String(n.video).match(/(?:youtu\.be\/|v=|shorts\/)([\w-]{11})/);
+  h=`<button data-do="volver">← Volver</button><h2>#${i+1} ${e(n.nombre)}</h2>${yt?`<iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}" allowfullscreen></iframe>`:''}<p style="white-space:pre-wrap">${e(n.desc||'Sin descripción.')}</p><p>ID: ${e(n.idgd||'sin poner')}<br>Creador: ${e(n.creador)}<br>Verificador: ${e(n.verificador||'sin poner')}${tab=='pasados'?'':`<br>Puntos: ${pts(tab,i)}`}<br>Lo han pasado ${q.length}: ${e(q.join(', ')||'nadie')}</p>${/^https:\/\//.test(n.video)?`<a href="${e(n.video)}" target="_blank" rel="noopener">Ver en YouTube</a>`:''}`}
+ if(tab=='chat')h+=miembro||admin?`<div id="msgs">${chat.map(m=>`<article><div class="i"><small>${e(m.nombre)}</small>${e(m.texto)}</div>${admin?`<button data-do="delmsg" data-id="${m.id}">Borrar</button>`:''}</article>`).join('')||'<p>Sin mensajes todavía.</p>'}</div><input id="txt" maxlength="300" placeholder="Escribe un mensaje" value="${e(borrador)}"><button data-do="enviar">Enviar</button>`:`<p>${ban?'Estás baneado.':'El chat es para miembros aprobados.'}</p>`;
+ if(tab=='jugadores')h+=jugadores().map(ficha).join('')||'<p>Los jugadores aparecen al añadir verificadores o victors.</p>';
+ if(tab=='perfil'){const p=D.perfiles.find(x=>x.id==uid)||{},l=jugadores(),i=l.findIndex(j=>j.nom.toLowerCase()==String(p.nick||'').toLowerCase());
+  h+=uid?`${p.nick?ficha(i<0?{nom:p.nick,p:0}:l[i],i):''}<label>Fondo de pantalla<input type="file" id="fondo" accept="image/*"></label><label>Banner<input type="file" id="banner" accept="image/*"></label><label>Nombre de jugador<input id="nick" value="${e(p.nick)}"></label><label>Cuenta de GD (opcional)<input id="gd" value="${e(p.gd)}"></label><label>WhatsApp: número o usuario (opcional, solo lo ven los admins)<input id="wa" value="${e(contactos[uid])}"></label><label>Descripción<input id="bio" value="${e(p.bio)}"></label><button data-do="perfil">Guardar perfil</button>`:'<p>Entra con Google para tener perfil.</p>'}
+ if(tab=='admin'&&admin){const n=edit?D[edit.k].find(x=>x.id==edit.id)||{}:{};
+  h+=`<h2>${edit?'Editar':'Añadir'}</h2><label><input type="radio" name="k" value="niveles" style="width:auto" ${!edit||edit.k=='niveles'?'checked':''}> Chapel</label> <label><input type="radio" name="k" value="challenges" style="width:auto" ${edit?.k=='challenges'?'checked':''}> Challenge</label> <label><input type="radio" name="k" value="pasados" style="width:auto" ${edit?.k=='pasados'?'checked':''}> Todos los niveles</label>`+
+  [['nombre','Nombre'],['creador','Creador'],['verificador','Verificador'],['victors','Victors (separados por comas)'],['video','Enlace de YouTube (https://)'],['idgd','ID del nivel'],['desc','Descripción'],['pos','Puesto']].map(([f,t])=>`<label>${t}<input id="f_${f}" value="${e(n[f])}"></label>`).join('')+
+  `<label>Miniatura<input type="file" id="img" accept="image/*"></label><button data-do="guardar">Guardar</button> <button data-do="nuevo">Limpiar</button>`+
+  ['niveles','challenges','pasados'].map(k=>`<h3>${L[k]}</h3>`+orden(k).map((x,i)=>`<article><span class="n">${i+1}</span><div class="i">${e(x.nombre)}</div><button data-do="editar" data-k="${k}" data-id="${e(x.id)}">Editar</button><button data-do="borrar" data-k="${k}" data-id="${e(x.id)}">Borrar</button></article>`).join('')).join('')+
+  `<h3>Puntos</h3>`+[['niveles','Puntos del top 1 de Chapel List'],['challenges','Puntos del top 1 de challenges'],['caida','% que baja cada puesto']].map(([f,t])=>`<label>${t}<input type="number" id="c_${f}" value="${e(cfg[f])}"></label>`).join('')+'<button data-do="puntos">Guardar puntos</button>'}
+ if(tab=='admin'&&admin)h='<h2>Solicitudes y miembros</h2>'+([...miembros].sort((a,b)=>a.ok-b.ok).map(m=>{const r=roles[m.id],toca=r!='owner'&&m.id!=uid&&(owner||!r),btn=(a,t)=>`<button data-do="${a}" data-id="${e(m.id)}">${t}</button>`;return `<article><div class="i"><b>${e(m.nombre)}</b><small>${e(m.correo)}: ${r||(m.ban?'baneado':m.ok?'miembro':'pendiente')}</small>${contactos[m.id]?`<small>WhatsApp: ${e(contactos[m.id])}</small>`:''}</div>${toca?(m.ok?'':btn('aprobar','Aprobar'))+(r?'':btn('ban',m.ban?'Desbanear':'Banear'))+(owner&&!m.ban?btn('rol',r?'Quitar mod':'Hacer mod'):''):''}</article>`}).join('')||'<p>No hay solicitudes.</p>')+h;
+ if(tab=='perfil'&&uid&&!admin&&!miembro)h='<p>Tu solicitud está pendiente. Un administrador tiene que aprobarla.</p>';
+ if(tab=='reglas')h+=`<p style="white-space:pre-wrap">${e(reglas||'Todavía no hay reglas.')}</p>`;
+ if(tab=='admin'&&admin)h+=`<h3>Reglas</h3><textarea id="reglas" rows="8" style="width:100%">${e(reglas)}</textarea><button data-do="reglas">Guardar reglas</button>`;
+ if(['niveles','challenges','pasados'].includes(tab))h=`<input id="busca" placeholder="Buscar nivel o jugador" value="${e(busca)}">`+h;
+ if(n)h=h.replace(/^<input id="busca"[^>]*>/,'');
+ $('#v').innerHTML=h;filtrar();if(foco=='txt'||foco=='busca')$('#'+foco)?.focus();if($('#msgs'))$('#msgs').scrollTop=1e9}
+async function leerChat(){if(tab!='chat'||!sb||!(miembro||admin))return;const r=await sb.from('chat').select().order('id',{ascending:false}).limit(50);if(r.error)return;const l=r.data.reverse();if(JSON.stringify(l)!=JSON.stringify(chat)){chat=l;render()}}
+setInterval(leerChat,4000);
+function filtrar(){if($('#busca'))document.querySelectorAll('#v article').forEach(a=>a.style.display=a.textContent.toLowerCase().includes(busca.toLowerCase())?'':'none')}
+document.addEventListener('input',ev=>{if(ev.target.id=='txt')borrador=ev.target.value;if(ev.target.id=='busca'){busca=ev.target.value;filtrar()}});
+// ===== 8. ORDENAR PUESTOS =====
+async function colocar(k,item,pos){const l=orden(k).filter(x=>x.id!=item.id);l.splice(Math.max(0,Math.min(l.length,pos-1)),0,item);
+ for(let i=0;i<l.length;i++){if(l[i]===item||l[i].pos!=i+1){const{id,...d}=l[i];await db.doc(k+'/'+id).set({...d,pos:i+1})}}}
+// ===== 9. BOTONES (guardar, editar, borrar) =====
+document.addEventListener('click',async ev=>{const art=ev.target.closest('article[data-ver]');if(art&&!ev.target.closest('a,button')){ver=art.dataset.ver;render();return scrollTo(0,0)}
+ const b=ev.target.closest('button');if(!b)return;
+ if(b.dataset.tab){tab=b.dataset.tab;busca='';msg='';ver=null;render();return leerChat()}
+ if(b.dataset.do=='volver'){ver=null;return render()}
+ const a=b.dataset.do,{k,id}=b.dataset;if(!a)return;
+ if(a=='borrar'&&b.textContent!='¿Seguro?'){b.textContent='¿Seguro?';return}
+ if(a=='editar'){edit={k,id};render();return scrollTo(0,0)}
+ if(a=='nuevo'){edit=null;return render()}
+ if(a=='login'){if(!db){msg='Falta configurar Supabase.';return render()}return uid?auth.signOut():auth.entrar().catch(x=>{msg='No se pudo entrar: '+x.message;render()})}
+ if(!db){msg='Sin conexión con la base de datos.';return render()}
+ b.disabled=true;
+ try{
+  if(a=='perfil'){const old=D.perfiles.find(x=>x.id==uid)||{},d={};
+   for(const f of['nick','bio','gd'])d[f]=$('#'+f).value.trim();
+   const wa=$('#wa').value.trim();if(!d.nick)throw new Error('Falta el nombre.');
+   for(const[f,w,h]of[['fondo',640,400],['banner',640,200]]){const file=$('#'+f).files[0];d[f]=file?(await assets.upload(file,w,h)).id:old[f]||''}
+   await db.doc('perfiles/'+uid).set(d);
+   await db.doc('contactos/'+uid).set({wa})}
+  if(a=='reglas')await db.doc('config/reglas').set({texto:$('#reglas').value.trim()});
+  if(a=='enviar'){const texto=borrador.trim();b.disabled=false;if(!texto)return;const r=await sb.from('chat').insert({texto});if(r.error)throw r.error;borrador='';msg='';await leerChat();return render()}
+  if(a=='delmsg'){const r=await sb.from('chat').delete().eq('id',id);if(r.error)throw r.error;await leerChat()}
+  if(a=='ban')await db.doc('miembros/'+id).update({ban:!miembros.find(m=>m.id==id).ban});
+  if(a=='rol'){const d=db.doc('admins/'+id);roles[id]?await d.delete():await d.set({rol:'mod'})}
+  if(a=='aprobar')await db.doc('miembros/'+id).update({ok:true});
+  if(a=='quitar')await db.doc('miembros/'+id).delete();
+  if(a=='puntos')await db.doc('config/puntos').set({niveles:+$('#c_niveles').value,challenges:+$('#c_challenges').value,caida:+$('#c_caida').value});
+  if(a=='borrar')await db.doc(k+'/'+id).delete();
+  if(a=='guardar'){const K=$('[name=k]:checked').value,old=edit&&edit.k==K?D[K].find(x=>x.id==edit.id):null;
+   const item={...old,id:old?.id||'n'+Date.now()};for(const f of['nombre','creador','verificador','victors','video','idgd','desc'])item[f]=$('#f_'+f).value.trim();
+   if(!item.nombre)throw new Error('Falta el nombre.');
+   const file=$('#img').files[0];if(file){if(!assets)throw new Error('No se pueden subir imágenes aquí.');item.img=(await assets.upload(file)).id}
+   await colocar(K,item,parseInt($('#f_pos').value)||old?.pos||999);edit=null}
+  msg='Guardado.'}catch(x){msg='No se pudo: '+x.message}
+ b.disabled=false;render()});
+render();
+// ===== 10. SESIÓN Y BASE DE DATOS (SUPABASE) =====
+// Las miniaturas se reducen y se guardan dentro de la base de datos
+assets={async upload(file,w=320,h=200){const b=await createImageBitmap(file),c=document.createElement('canvas');
+ c.width=w;c.height=h;const k=Math.max(w/b.width,h/b.height);
+ c.getContext('2d').drawImage(b,(w-b.width*k)/2,(h-b.height*k)/2,b.width*k,b.height*k);
+ return{id:c.toDataURL('image/jpeg',.75)}}};
+try{
+ sb=supabase.createClient(SUPA_URL,SUPA_KEY);db=base;
+ const fallo=x=>{msg='Error de Supabase: '+x.message;render()};
+ for(const k in D)db.collection(k).onSnapshot(s=>{D[k]=s.docs.map(d=>({...d.data(),id:d.id}));
+  if(tab=='admin'&&$('#v input'))return;if(tab=='perfil'&&document.activeElement.matches('input,textarea'))return;render()},fallo);
+ db.doc('config/reglas').onSnapshot(x=>{reglas=x.data()?.texto||'';if(tab!='admin')render()},fallo);
+ db.doc('config/puntos').onSnapshot(s=>{if(s.exists){cfg={...s.data()};if(tab!='admin')render()}},fallo);
+ auth.cambio(async u=>{uid=u?.uid;
+  const yo=u&&await db.doc('admins/'+uid).get();admin=!!yo?.exists;owner=yo?.data()?.rol=='owner';ban=false;chat=[];roles={};pararR?.();pararR=null;
+  if(admin)pararR=db.collection('admins').onSnapshot(x=>{roles={};x.docs.forEach(d=>roles[d.id]=d.data().rol||'mod');if(!document.activeElement.matches('input,textarea'))render()},fallo);
+  parar?.();parar=null;pararC?.();pararC=null;miembros=[];miembro=false;contactos={};
+  const pinta=()=>{if(!document.activeElement.matches('input,textarea'))render()};
+  if(admin)pararC=db.collection('contactos').onSnapshot(s=>{contactos={};s.docs.forEach(d=>contactos[d.id]=d.data().wa);pinta()},fallo);
+  else if(u)pararC=db.doc('contactos/'+uid).onSnapshot(s=>{contactos[s.id]=s.data()?.wa;pinta()},fallo);
+  if(admin)parar=db.collection('miembros').onSnapshot(s=>{miembros=s.docs.map(d=>({...d.data(),id:d.id}));if(tab=='admin'&&!document.activeElement.matches('input,textarea'))render()},fallo);
+  else if(u){const r=db.doc('miembros/'+uid);
+   if(!(await r.get()).exists)await r.set({nombre:u.displayName||'Sin nombre',correo:u.email||'',ok:false});
+   parar=r.onSnapshot(s=>{const d=s.data();ban=!!d?.ban;miembro=!!d?.ok&&!ban;render()},fallo)}
+  $('#quien').textContent=u?u.displayName+(owner?' (owner)':admin?' (mod)':''):'Sin sesión';
+  $('#login').textContent=u?'Salir':'Entrar con Google';
+  if(!admin&&tab=='admin')tab='niveles';render()});
+}catch(x){msg='Falta configurar Supabase: '+x.message;render()}
+</script></body></html>
