@@ -365,6 +365,18 @@ article.lvl-card {
   cursor: pointer;
 }
 
+.adm-sec{background:#161616;border:1px solid #444;border-radius:14px;padding:12px;margin:10px 0}
+.adm-sec>*+*{margin-top:8px}
+.adm-sec h3,.adm-sec>summary{margin-bottom:0;font:bold 15px "Trebuchet MS",sans-serif;color:#fff}
+.adm-sec>summary,details>summary{cursor:pointer}
+.adm-sec label{display:block;font-size:13px;color:#ccc}
+.adm-seg{display:flex;gap:6px;flex-wrap:wrap}
+.adm-seg button{flex:1;min-width:120px}
+.adm-seg button.on{background:linear-gradient(#777,#2c2c2c);font-weight:bold}
+.adm-fotos{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.adm-btns{display:flex;gap:8px;flex-wrap:wrap}
+.crop-controls select{flex:1;margin:0}
+
 /* ===== 7. MODAL DE RECORTE DE IMÁGENES ===== */
 #crop-modal {
   position: fixed;
@@ -439,6 +451,7 @@ article.lvl-card {
   <div class="crop-box">
     <h3 id="crop-title">Ajustar imagen</h3>
     <small>Arrastra la imagen para moverla y usa la barra para hacer zoom.</small>
+    <div class="crop-controls"><span>Formato</span><select id="crop-forma"><option value="auto">Recomendado para este campo</option><option value="1:1">Cuadrado 1:1</option><option value="4:3">Normal 4:3</option><option value="16:9">Panorámico 16:9</option><option value="3:1">Banner 3:1</option></select></div>
     <div class="crop-stage" id="crop-stage">
       <canvas id="crop-canvas"></canvas>
     </div>
@@ -464,7 +477,7 @@ const SUPA_KEY = "sb_publishable_uBu3iGUszI-aI_zRqcwyiQ_S4WN6oOh"; // clave anon
 let sb;const oyentes=new Set();
 const ok=r=>{if(r.error)throw r.error;return r.data};
 function escuchar(leer,cb,mal){const f=async()=>{try{await cb(await leer())}catch(x){mal&&mal(x)}};oyentes.add(f);f();return()=>oyentes.delete(f)}
-const refrescar=()=>oyentes.forEach(f=>f());
+const refrescar=()=>Promise.all([...oyentes].map(f=>f()));
 function doc(ruta){const[t,id]=ruta.split('/');
  const get=async()=>{const d=ok(await sb.from(t).select('data').eq('id',id).maybeSingle());return{id,exists:!!d,data:()=>d?.data}};
  const set=async data=>{ok(await sb.from(t).upsert({id,data}));refrescar()};
@@ -480,8 +493,10 @@ const auth={
 // ===== 5. DATOS Y AJUSTES =====
 const $=s=>document.querySelector(s);
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const L={niveles:'Chapel List',challenges:'Challenge GCM List',pasados:'Main Extreme List'};
+let admK='niveles',rankK='chapel';const detOpen={};
 let db,assets,uid,admin=false,tab='niveles',edit=null,msg='';
-const D={pasados:[],niveles:[],challenges:[],perfiles:[]};let cfg={niveles:250,challenges:100,caida:7};
+const D={pasados:[],niveles:[],challenges:[],perfiles:[]};const CFG_BASE={niveles:250,challenges:100,pasados:100,caida:7};let cfg={...CFG_BASE};
 // Tema personalizable (color de lista, borde y fondo de pantalla)
 let tema={fondo:'#000000',lista:'#1c1c1c',acento:'#555555',bgImg:''};
 try{const t=JSON.parse(localStorage.getItem('gc_tema')||'null');if(t)tema={...tema,...t}}catch{}
@@ -494,10 +509,13 @@ function aplicarTema(){
 aplicarTema();
 // ===== 6. PUNTOS Y RANKING =====
 const orden=k=>[...D[k]].sort((a,b)=>a.pos-b.pos);
-const pts=(k,i)=>Math.round(cfg[k]*Math.pow(1-cfg.caida/100,i));
+const pts=(k,i)=>Math.round((cfg[k]??CFG_BASE[k])*Math.pow(1-cfg.caida/100,i));
 const lista=s=>String(s||'').split(',').map(x=>x.trim()).filter(Boolean);
-function jugadores(){const m={};for(const k of['niveles','challenges'])orden(k).forEach((n,i)=>{
- const hechos=new Map([n.verificador,...lista(n.victors)].filter(Boolean).map(x=>[x.trim().toLowerCase(),x.trim()]));
+// En Main Extreme (pasados) no hay verificador
+const quienes=(n,k)=>k=='pasados'?lista(n.victors):[n.verificador,...lista(n.victors)].map(x=>String(x||'').trim()).filter(Boolean);
+const RK={chapel:['niveles','challenges'],main:['pasados']};
+function jugadores(keys=RK.chapel){const m={};for(const k of keys)orden(k).forEach((n,i)=>{
+ const hechos=new Map(quienes(n,k).map(x=>[x.toLowerCase(),x]));
  hechos.forEach((nom,key)=>{m[key]??={nom,p:0,h:[]};m[key].p+=pts(k,i);m[key].h.push(n.nombre)})});
  return Object.values(m).sort((a,b)=>b.p-a.p)}
 // ===== 7. LO QUE SE VE EN CADA PESTAÑA =====
@@ -511,10 +529,11 @@ function rolJugador(nick, perfilId){
  if(r)return {texto:'Administrador',clase:'p-role-admin'};
  return null;
 }
-function ficha(j,i){
+function ficha(j,i,rk='chapel'){
  const q=j.nom.toLowerCase(),p=D.perfiles.find(x=>String(x.nick||'').toLowerCase()==q)||{};
  const hechos=orden('niveles').filter(n=>[n.verificador,...lista(n.victors)].some(x=>String(x||'').trim().toLowerCase()==q)).map(n=>n.nombre);
  const ch=orden('challenges').filter(n=>[n.verificador,...lista(n.victors)].some(x=>String(x||'').trim().toLowerCase()==q)).map(n=>n.nombre);
+ const mn=orden('pasados').filter(n=>quienes(n,'pasados').some(x=>x.toLowerCase()==q)).map(n=>n.nombre),esMain=rk=='main';
  const banner=p.banner||'';
  const avatar=p.fondo||'';
  const inicial=e((j.nom||'?').trim().charAt(0).toUpperCase()||'?');
@@ -527,7 +546,7 @@ function ficha(j,i){
      ${avatar?`<img class="p-avatar" alt="" src="${e(avatar)}">`:`<span class="p-avatar p-avatar-ph">${inicial}</span>`}
      <div class="p-ident">
       <div class="p-badges">
-       <span class="p-rank">${i<0?'Sin puesto':'#'+(i+1)+' en el ranking'}</span>
+       <span class="p-rank">${i<0?'Sin puesto':'#'+(i+1)+' en '+(esMain?'Main Extreme':'Chapel')}</span>
        ${badgeRol?`<span class="p-role ${badgeRol.clase}">${badgeRol.texto}</span>`:''}
       </div>
       <div class="p-name">${e(j.nom)}</div>
@@ -539,6 +558,8 @@ function ficha(j,i){
   </div>
   <div class="p-body">
    ${p.bio?`<p class="p-bio">${e(p.bio)}</p>`:''}
+   ${esMain?`<div class="p-grid"><div class="p-stat"><small>Hardest Main Extreme</small><b>${e(mn[0]||'Ninguno')}</b></div><div class="p-stat"><small>Completados</small><b>${mn.length}</b></div></div>
+   <div class="p-sec"><small>Main Extreme List (${mn.length})</small><div class="p-chips">${mn.length?mn.map(x=>`<span class="p-chip">${e(x)}</span>`).join(''):'<span class="p-empty">Sin completados</span>'}</div></div>`:`
    <div class="p-grid">
     <div class="p-stat"><small>Hardest</small><b>${e(hechos[0]||'Ninguno')}</b></div>
     <div class="p-stat"><small>Niveles completados</small><b>${hechos.length}</b></div>
@@ -552,15 +573,15 @@ function ficha(j,i){
    <div class="p-sec">
     <small>Challenges (${ch.length})</small>
     <div class="p-chips">${ch.length?ch.map(x=>`<span class="p-chip">${e(x)}</span>`).join(''):'<span class="p-empty">Sin challenges completados</span>'}</div>
-   </div>
+   </div>`}
   </div>
  </div>`}
 // Vista detallada del nivel con estética similar al perfil
 function fichaNivel(n,i,tabName){
- const q=[...new Set([n.verificador,...lista(n.victors)].filter(Boolean))];
+ const q=[...new Set(quienes(n,tabName))];
  const yt=String(n.video||'').match(/(?:youtu\.be\/|v=|shorts\/)([\w-]{11})/);
  const puntos=tabName=='pasados'?null:pts(tabName,i);
- const labelLista=tabName=='challenges'?'Challenge GCM List':tabName=='pasados'?'Todos los niveles':'Chapel List';
+ const labelLista=L[tabName]||L.niveles;
  return `<div class="perfil">
   <div class="p-head">
    ${n.banner?`<img class="p-bg" alt="" src="${e(n.banner)}">`:''}
@@ -584,7 +605,7 @@ function fichaNivel(n,i,tabName){
    ${n.desc?`<p class="p-bio">${e(n.desc)}</p>`:`<p class="p-bio">Sin descripción.</p>`}
    <div class="p-grid">
     <div class="p-stat"><small>Creador</small><b>${e(n.creador||'Sin poner')}</b></div>
-    <div class="p-stat"><small>Verificador</small><b>${e(n.verificador||'Sin poner')}</b></div>
+    ${tabName=='pasados'?'':`<div class="p-stat"><small>Verificador</small><b>${e(n.verificador||'Sin poner')}</b></div>`}
     <div class="p-stat"><small>ID del nivel</small><b>${e(n.idgd||'Sin poner')}</b></div>
     <div class="p-stat"><small>Total de jugadores</small><b>${q.length}</b></div>
    </div>
@@ -598,8 +619,28 @@ function fichaNivel(n,i,tabName){
 }
 // ===== VERIFICACIÓN DE MIEMBROS =====
 let ver=null,verPerfil=null,owner=false,ban=false,roles={},antes='',busca='',reglas='',miembros=[],miembro=false,parar=null,contactos={},pararC=null,pararR=null;
+function dOp(k,def){return (k in detOpen?detOpen[k]:def)?'open':''}
+function renderAdmin(){
+ const n=edit?D[edit.k].find(x=>x.id==edit.id)||{}:{};
+ const campo=([f,t])=>`<label>${t}<input id="f_${f}" value="${e(n[f])}"></label>`;
+ const basicos=[['nombre','Nombre'],['creador','Creador'],...(admK=='pasados'?[]:[['verificador','Verificador']]),['victors','Victors (separados por comas)'],['video','Enlace de YouTube (https://)']];
+ const solic=[...miembros].sort((a,b)=>a.ok-b.ok).map(m=>{const r=roles[m.id],toca=r!='owner'&&m.id!=uid&&(owner||!r),btn=(a,t)=>`<button data-do="${a}" data-id="${e(m.id)}">${t}</button>`;return `<article><div class="i"><b>${e(m.nombre)}</b><small>${e(m.correo)}: ${r||(m.ban?'baneado':m.ok?'miembro':'pendiente')}</small>${[['wa','WhatsApp'],['dc','Discord'],['fb','Facebook']].map(([k,t])=>contactos[m.id]?.[k]?`<small>${t}: ${e(contactos[m.id][k])}</small>`:'').join('')}</div>${toca?(m.ok?'':btn('aprobar','Aprobar'))+(r?'':btn('ban',m.ban?'Desbanear':'Banear'))+(owner&&!m.ban?btn('rol',r?'Quitar mod':'Hacer mod'):''):''}</article>`}).join('')||'<p>No hay solicitudes.</p>';
+ const items=orden(admK).map((x,i)=>`<article><span class="n">${i+1}</span><div class="i">${e(x.nombre)}</div><button data-do="editar" data-k="${admK}" data-id="${e(x.id)}">Editar</button><button data-do="borrar" data-k="${admK}" data-id="${e(x.id)}">Borrar</button></article>`).join('')||'<p>Esta lista está vacía.</p>';
+ const plegable=(k,t,c,def)=>`<details class="adm-sec" data-det="${k}" ${dOp(k,def)}><summary>${t}</summary>${c}</details>`;
+ return `<div class="adm-sec"><h3>${edit?'Editar nivel':'Añadir nivel'}</h3>
+  <div class="adm-seg">${Object.entries(L).map(([k,t])=>`<button data-do="admk" data-k="${k}" class="${k==admK?'on':''}">${t}</button>`).join('')}</div>
+  ${basicos.map(campo).join('')}
+  <details data-det="extra" ${dOp('extra')}><summary>Más campos</summary>${[['idgd','ID del nivel'],['desc','Descripción'],['pos','Puesto']].map(campo).join('')}</details>
+  <div class="adm-fotos"><label>Miniatura<input type="file" id="img" accept="image/*"></label><label>Banner del nivel<input type="file" id="banner_lvl" accept="image/*"></label></div>
+  <div class="adm-btns"><button data-do="guardar">Guardar</button><button data-do="nuevo">Limpiar</button></div></div>
+ <div class="adm-sec"><h3>${L[admK]} (${D[admK].length})</h3>${items}</div>`
+ +plegable('puntos','Puntos',[['niveles','Top 1 Chapel List'],['challenges','Top 1 Challenge'],['pasados','Top 1 Main Extreme'],['caida','% que baja cada puesto']].map(([f,t])=>`<label>${t}<input type="number" id="c_${f}" value="${e(cfg[f]??CFG_BASE[f])}"></label>`).join('')+'<button data-do="puntos">Guardar puntos</button>')
+ +plegable('reglas','Reglas',`<textarea id="reglas" rows="6" style="width:100%">${e(reglas)}</textarea><button data-do="reglas">Guardar reglas</button>`)
+ +plegable('miembros','Solicitudes y miembros',solic,true);
+}
+document.addEventListener('toggle',ev=>{if(ev.target.dataset?.det)detOpen[ev.target.dataset.det]=ev.target.open},true);
 function render(){
-const L={niveles:'Chapel List',challenges:'Challenge GCM List',pasados:'Todos los niveles'},foco=document.activeElement.id;
+const foco=document.activeElement.id;
  // Si no tiene cuenta (uid), solo puede ver las Listas
  if(!uid && !L[tab] && tab!='entrar'){tab='niveles';ver=null;verPerfil=null;}
  const tabs=[['niveles','Listas']];
@@ -608,42 +649,29 @@ const L={niveles:'Chapel List',challenges:'Challenge GCM List',pasados:'Todos lo
  $('#nav').innerHTML=tabs.map(([k,t])=>`<button data-tab="${k}" class="${k==tab||(k=='niveles'&&L[tab])?'on':''}">${t}</button>`).join('')+(L[tab]?'<div style="width:100%;display:flex;gap:4px">'+Object.entries(L).map(([k,t])=>`<button data-tab="${k}" class="${k==tab?'on':''}">${t}</button>`).join('')+'</div>':'');
  $('#v').className=antes==tab+ver+'|'+verPerfil?'':'anima';antes=tab+ver+'|'+verPerfil;
  let h=msg?`<p role="status">${e(msg)}</p>`:'';
- if(D[tab]&&tab!='perfiles')h+=orden(tab).map((n,i)=>`<article class="lvl-card" data-ver="${e(n.id)}"><span class="n">${i+1}</span>${n.img?`<img class="th" alt="" src="${e(n.img)}">`:'<div class="th"></div>'}<div class="lvl-info-wrap">${n.banner?`<img class="lvl-banner-bg" alt="" src="${e(n.banner)}">`:''}<div class="lvl-info-in"><b>${e(n.nombre)}</b>${tab=='pasados'?`<small>de ${e(n.creador)}. Pasado por: ${e(n.victors||'nadie')}</small>`:`<small>de ${e(n.creador)}, verificado por ${e(n.verificador)}</small><small>${pts(tab,i)} puntos. Victors: ${e(n.victors||'ninguno')}</small>`}${/^https:\/\//.test(n.video)?`<a href="${e(n.video)}" target="_blank" rel="noopener">Ver vídeo</a>`:''}</div></div></article>`).join('')||'<p>Todavía no hay nada. Un admin puede añadirlo desde Admin.</p>';
+ if(D[tab]&&tab!='perfiles')h+=orden(tab).map((n,i)=>`<article class="lvl-card" data-ver="${e(n.id)}"><span class="n">${i+1}</span>${n.img?`<img class="th" alt="" src="${e(n.img)}">`:'<div class="th"></div>'}<div class="lvl-info-wrap">${n.banner?`<img class="lvl-banner-bg" alt="" src="${e(n.banner)}">`:''}<div class="lvl-info-in"><b>${e(n.nombre)}</b>${tab=='pasados'?`<small>de ${e(n.creador)}. Pasado por: ${e(quienes(n,'pasados').join(', ')||'nadie')}</small>`:`<small>de ${e(n.creador)}, verificado por ${e(n.verificador)}</small><small>${pts(tab,i)} puntos. Victors: ${e(n.victors||'ninguno')}</small>`}${/^https:\/\//.test(n.video)?`<a href="${e(n.video)}" target="_blank" rel="noopener">Ver vídeo</a>`:''}</div></div></article>`).join('')||'<p>Todavía no hay nada. Un admin puede añadirlo desde Admin.</p>';
  const n=L[tab]&&ver&&D[tab].find(x=>x.id==ver);
  if(n){const i=orden(tab).findIndex(x=>x.id==ver);
   h=`<button data-do="volver">← Volver</button>`+fichaNivel(n,i,tab);}
  if(tab=='jugadores'&&uid){
-  const l=jugadores();
-  const mapaRanking=new Map(l.map((j,idx)=>[j.nom.toLowerCase(),{j,idx}]));
-  const nombresSet=new Set(l.map(j=>j.nom.toLowerCase()));
-  const todos=[...l];
-  for(const p of D.perfiles){
-   const nick=String(p.nick||'').trim();
-   if(nick&&!nombresSet.has(nick.toLowerCase())){
-    nombresSet.add(nick.toLowerCase());
-    todos.push({nom:nick,p:0,h:[]});
-   }
-  }
+  const chapel=jugadores(RK.chapel),main=jugadores(RK.main),ranking=rankK=='main'?main:chapel;
+  const puesto=new Map(ranking.map((j,i)=>[j.nom.toLowerCase(),i]));
+  const mapa=new Map();
+  for(const j of [...ranking,...chapel,...main]){const k=j.nom.toLowerCase();if(!mapa.has(k))mapa.set(k,puesto.has(k)?j:{nom:j.nom,p:0,h:[]})}
+  for(const p of D.perfiles){const nom=String(p.nick||'').trim();if(nom&&!mapa.has(nom.toLowerCase()))mapa.set(nom.toLowerCase(),{nom,p:0,h:[]})}
+  const datos=x=>{const p=D.perfiles.find(pr=>String(pr.nick||'').toLowerCase()==x.nom.toLowerCase())||{};return{p,r:rolJugador(x.nom,p.id)}};
+  const tarjeta=x=>{const{p,r}=datos(x),i=puesto.get(x.nom.toLowerCase());
+   return `<article class="p-dir-card"><div class="p-dir-left">${p.fondo?`<img class="p-dir-av" alt="" src="${e(p.fondo)}">`:`<span class="p-dir-av p-dir-av-ph">${e(x.nom.charAt(0).toUpperCase())}</span>`}<div class="p-dir-meta"><b>${e(x.nom)}</b><div class="p-dir-sub"><small>${i!=null?`#${i+1} · `:''}${x.p} pts</small>${r?`<span class="p-role ${r.clase}">${r.texto}</span>`:''}</div></div></div><button data-do="ver_perfil" data-nom="${e(x.nom)}">Ver perfil</button></article>`};
   if(verPerfil){
-   const sel=todos.find(x=>x.nom.toLowerCase()==String(verPerfil).toLowerCase());
-   const rk=mapaRanking.get(String(verPerfil).toLowerCase());
-   h=`<button data-do="volver_perfil">← Volver a jugadores</button>`+(sel?ficha(sel,rk?rk.idx:-1):'<p>No se encontró ese perfil.</p>');
+   const k=String(verPerfil).toLowerCase(),sel=mapa.get(k);
+   h=`<button data-do="volver_perfil">← Volver a jugadores</button>`+(sel?ficha(sel,puesto.get(k)??-1,rankK):'<p>No se encontró ese perfil.</p>');
   }else{
-   const qBus=busca.trim().toLowerCase();
-   const filtrados=todos.filter(x=>{
-    if(!qBus)return true;
-    const p=D.perfiles.find(pr=>String(pr.nick||'').toLowerCase()==x.nom.toLowerCase())||{};
-    const r=rolJugador(x.nom,p.id);
-    return x.nom.toLowerCase().includes(qBus)||String(p.gd||'').toLowerCase().includes(qBus)||String(r?.texto||'').toLowerCase().includes(qBus);
-   });
-   h=`<input id="busca" placeholder="Buscar jugador o perfil (nombre, GD o rol)" value="${e(busca)}">`+(filtrados.map(x=>{
-    const p=D.perfiles.find(pr=>String(pr.nick||'').toLowerCase()==x.nom.toLowerCase())||{};
-    const rk=mapaRanking.get(x.nom.toLowerCase());
-    const r=rolJugador(x.nom,p.id);
-    const av=p.fondo||'';
-    const ini=e((x.nom||'?').trim().charAt(0).toUpperCase()||'?');
-    return `<article class="p-dir-card"><div class="p-dir-left">${av?`<img class="p-dir-av" alt="" src="${e(av)}">`:`<span class="p-dir-av p-dir-av-ph">${ini}</span>`}<div class="p-dir-meta"><b>${e(x.nom)}</b><div class="p-dir-sub"><small>${rk?`#${rk.idx+1} · ` :''}${x.p} pts</small>${r?`<span class="p-role ${r.clase}">${r.texto}</span>`:''}</div></div></div><button data-do="ver_perfil" data-nom="${e(x.nom)}">Ver perfil</button></article>`;
-   }).join('')||'<p>No se encontraron perfiles con ese nombre.</p>');
+   const q=busca.trim().toLowerCase();
+   const res=q?[...mapa.values()].filter(x=>{const{p,r}=datos(x);return [x.nom,p.gd,r?.texto].some(v=>String(v||'').toLowerCase().includes(q))}):[];
+   h=`<div class="adm-seg">${[['chapel','Ranking Chapel List'],['main','Ranking Main Extreme']].map(([k,t])=>`<button data-do="rank" data-k="${k}" class="${rankK==k?'on':''}">${t}</button>`).join('')}</div>
+   <input id="busca" placeholder="Buscar jugador (nombre, GD o rol)" value="${e(busca)}">
+   ${q?`<div class="adm-sec"><h3>Resultados de búsqueda (${res.length})</h3>${res.map(tarjeta).join('')||'<p>No se encontraron perfiles.</p>'}</div>`:''}
+   <div class="adm-sec"><h3>${rankK=='main'?'Ranking Main Extreme':'Ranking Chapel List'}</h3>${ranking.map(tarjeta).join('')||'<p>Todavía no hay puntos en este ranking.</p>'}</div>`;
   }
  }
  if(tab=='tema'&&uid){
@@ -662,20 +690,13 @@ const L={niveles:'Chapel List',challenges:'Challenge GCM List',pasados:'Todos lo
  }
  if(tab=='perfil'){const p=D.perfiles.find(x=>x.id==uid)||{},l=jugadores(),i=l.findIndex(j=>j.nom.toLowerCase()==String(p.nick||'').toLowerCase());
   h+=uid?`${p.nick?ficha(i<0?{nom:p.nick,p:0}:l[i],i):''}<label>Foto de perfil<input type="file" id="fondo" accept="image/*"></label><label>Banner<input type="file" id="banner" accept="image/*"></label><label>Nombre de jugador<input id="nick" value="${e(p.nick)}"></label><label>Cuenta de GD (opcional)<input id="gd" value="${e(p.gd)}"></label><h3>Mis redes</h3><p><small>Contactos opcionales: solo los ven tú y los admins.</small></p><label><b class="ico" style="background:#1f8f4e">W</b> WhatsApp o teléfono<input id="wa" value="${e(contactos[uid]?.wa)}"></label><label><b class="ico" style="background:#4752c4">D</b> Discord<input id="dc" value="${e(contactos[uid]?.dc)}"></label><label><b class="ico" style="background:#1757b0">F</b> Facebook<input id="fb" value="${e(contactos[uid]?.fb)}"></label><label>Descripción<input id="bio" value="${e(p.bio)}"></label><button data-do="perfil">Guardar perfil</button>`:'<p>Entra con tu cuenta para tener perfil.</p>'}
- if(tab=='admin'&&admin){const n=edit?D[edit.k].find(x=>x.id==edit.id)||{}:{};
-  h+=`<h2>${edit?'Editar':'Añadir'}</h2><label><input type="radio" name="k" value="niveles" style="width:auto" ${!edit||edit.k=='niveles'?'checked':''}> Chapel</label> <label><input type="radio" name="k" value="challenges" style="width:auto" ${edit?.k=='challenges'?'checked':''}> Challenge</label> <label><input type="radio" name="k" value="pasados" style="width:auto" ${edit?.k=='pasados'?'checked':''}> Todos los niveles</label>`+
-  [['nombre','Nombre'],['creador','Creador'],['verificador','Verificador'],['victors','Victors (separados por comas)'],['video','Enlace de YouTube (https://)'],['idgd','ID del nivel'],['desc','Descripción'],['pos','Puesto']].map(([f,t])=>`<label>${t}<input id="f_${f}" value="${e(n[f])}"></label>`).join('')+
-  `<label>Miniatura<input type="file" id="img" accept="image/*"></label><label>Banner del nivel<input type="file" id="banner_lvl" accept="image/*"></label><button data-do="guardar">Guardar</button> <button data-do="nuevo">Limpiar</button>`+
-  ['niveles','challenges','pasados'].map(k=>`<h3>${L[k]}</h3>`+orden(k).map((x,i)=>`<article><span class="n">${i+1}</span><div class="i">${e(x.nombre)}</div><button data-do="editar" data-k="${k}" data-id="${e(x.id)}">Editar</button><button data-do="borrar" data-k="${k}" data-id="${e(x.id)}">Borrar</button></article>`).join('')).join('')+
-  `<h3>Puntos</h3>`+[['niveles','Puntos del top 1 de Chapel List'],['challenges','Puntos del top 1 de challenges'],['caida','% que baja cada puesto']].map(([f,t])=>`<label>${t}<input type="number" id="c_${f}" value="${e(cfg[f])}"></label>`).join('')+'<button data-do="puntos">Guardar puntos</button>'}
- if(tab=='admin'&&admin)h='<h2>Solicitudes y miembros</h2>'+([...miembros].sort((a,b)=>a.ok-b.ok).map(m=>{const r=roles[m.id],toca=r!='owner'&&m.id!=uid&&(owner||!r),btn=(a,t)=>`<button data-do="${a}" data-id="${e(m.id)}">${t}</button>`;return `<article><div class="i"><b>${e(m.nombre)}</b><small>${e(m.correo)}: ${r||(m.ban?'baneado':m.ok?'miembro':'pendiente')}</small>${[['wa','WhatsApp'],['dc','Discord'],['fb','Facebook']].map(([k,t])=>contactos[m.id]?.[k]?`<small>${t}: ${e(contactos[m.id][k])}</small>`:'').join('')}</div>${toca?(m.ok?'':btn('aprobar','Aprobar'))+(r?'':btn('ban',m.ban?'Desbanear':'Banear'))+(owner&&!m.ban?btn('rol',r?'Quitar mod':'Hacer mod'):''):''}</article>`}).join('')||'<p>No hay solicitudes.</p>')+h;
+ if(tab=='admin'&&admin)h=(msg?`<p role="status">${e(msg)}</p>`:'')+renderAdmin();
  if(tab=='perfil'&&uid&&!admin&&!miembro)h='<p>Tu solicitud está pendiente. Un administrador tiene que aprobarla.</p>';
  if(tab=='reglas')h+=`<p style="white-space:pre-wrap">${e(reglas||'Todavía no hay reglas.')}</p>`;
- if(tab=='admin'&&admin)h+=`<h3>Reglas</h3><textarea id="reglas" rows="8" style="width:100%">${e(reglas)}</textarea><button data-do="reglas">Guardar reglas</button>`;
  if(['niveles','challenges','pasados'].includes(tab))h=`<input id="busca" placeholder="Buscar nivel o jugador" value="${e(busca)}">`+h;
  if(n)h=h.replace(/^<input id="busca"[^>]*>/,'');
  if(tab=='entrar')h=(msg?`<p role="status">${e(msg)}</p>`:'')+`<h2>Entrar o crear cuenta</h2><label>Nombre (solo para crear cuenta)<input id="c_nombre" value="${e(F.n)}"></label><label>Correo<input id="c_correo" type="email" value="${e(F.c)}"></label><label>Contraseña (mínimo 6)<input id="c_clave" type="password"></label><button data-do="iniciar">Entrar</button> <button data-do="crear">Crear cuenta</button>`;
- $('#v').innerHTML=h;if(tab!='jugadores')filtrar();if(foco=='busca')$('#'+foco)?.focus()}
+ $('#v').innerHTML=h;if(tab!='jugadores')filtrar();if(foco=='busca'){const x=$('#busca');x?.focus();x?.setSelectionRange(x.value.length,x.value.length)}}
 const F={};
 function filtrar(){if($('#busca'))document.querySelectorAll('#v article').forEach(a=>a.style.display=a.textContent.toLowerCase().includes(busca.toLowerCase())?'':'none')}
 document.addEventListener('input',ev=>{if(ev.target.id=='busca'){busca=ev.target.value;if(tab=='jugadores')render();else filtrar()}});
@@ -689,9 +710,13 @@ document.addEventListener('click',async ev=>{const art=ev.target.closest('articl
  if(b.dataset.do=='volver'){ver=null;return render()}
  if(b.dataset.do=='ver_perfil'){verPerfil=b.dataset.nom;return render()}
  if(b.dataset.do=='volver_perfil'){verPerfil=null;return render()}
+ if(b.dataset.do=='rank'){rankK=b.dataset.k;return render()}
+ if(b.dataset.do=='admk'){ // conserva lo escrito y las fotos al cambiar de lista
+  const antesCampos=[...document.querySelectorAll('#v input[id^=f_],#img,#banner_lvl')];
+  admK=b.dataset.k;render();antesCampos.forEach(x=>$('#'+x.id)?.replaceWith(x));return}
  const a=b.dataset.do,{k,id}=b.dataset;if(!a)return;
  if(a=='borrar'&&b.textContent!='¿Seguro?'){b.textContent='¿Seguro?';return}
- if(a=='editar'){edit={k,id};render();return scrollTo(0,0)}
+ if(a=='editar'){edit={k,id};admK=k;render();return scrollTo(0,0)}
  if(a=='nuevo'){edit=null;return render()}
  if(a=='login'){if(!db){msg='Falta configurar Supabase.';return render()}if(uid)return auth.signOut();tab='entrar';msg='';ver=null;return render()}
  if(!db){msg='Sin conexión con la base de datos.';return render()}
@@ -730,14 +755,19 @@ document.addEventListener('click',async ev=>{const art=ev.target.closest('articl
   if(a=='rol'){const d=db.doc('admins/'+id);roles[id]?await d.delete():await d.set({rol:'mod'})}
   if(a=='aprobar')await db.doc('miembros/'+id).update({ok:true});
   if(a=='quitar')await db.doc('miembros/'+id).delete();
-  if(a=='puntos')await db.doc('config/puntos').set({niveles:+$('#c_niveles').value,challenges:+$('#c_challenges').value,caida:+$('#c_caida').value});
+  if(a=='puntos')await db.doc('config/puntos').set({niveles:+$('#c_niveles').value,challenges:+$('#c_challenges').value,pasados:+$('#c_pasados').value,caida:+$('#c_caida').value});
   if(a=='borrar')await db.doc(k+'/'+id).delete();
-  if(a=='guardar'){const K=$('[name=k]:checked').value,old=edit&&edit.k==K?D[K].find(x=>x.id==edit.id):null;
-   const item={...old,id:old?.id||'n'+Date.now()};for(const f of['nombre','creador','verificador','victors','video','idgd','desc'])item[f]=$('#f_'+f).value.trim();
+  if(a=='guardar'){const K=admK,origen=edit?D[edit.k].find(x=>x.id==edit.id):null,mismo=!!origen&&edit.k==K;
+   const item={...origen,id:mismo?origen.id:'n'+Date.now()};for(const f of['nombre','creador','verificador','victors','video','idgd','desc'])item[f]=$('#f_'+f)?.value.trim()??'';
    if(!item.nombre)throw new Error('Falta el nombre.');
-   const file=$('#img').files[0];if(file){if(!assets)throw new Error('No se pueden subir imágenes aquí.');item.img=(await assets.upload(file)).id}
-   const bFile=$('#banner_lvl').files[0];if(bFile){if(!assets)throw new Error('No se pueden subir imágenes aquí.');item.banner=(await assets.upload(bFile,640,200)).id}
-   await colocar(K,item,parseInt($('#f_pos').value)||old?.pos||999);edit=null}
+   const pos=parseInt($('#f_pos').value)||origen?.pos||999;
+   const file=$('#img').files[0],bFile=$('#banner_lvl').files[0];
+   if(file)item.img=(await assets.upload(file)).id;
+   if(bFile)item.banner=(await assets.upload(bFile,640,200)).id;
+   await colocar(K,item,pos);
+   if(origen&&!mismo)await db.doc(edit.k+'/'+edit.id).delete(); // mover de lista sin duplicar
+   edit=null}
+  await refrescar();
   msg='Guardado.'}catch(x){msg='No se pudo: '+x.message}
  b.disabled=false;render()});
 render();
@@ -759,16 +789,19 @@ function drawCrop() {
   cCtx.drawImage(bmp, (w - dw) / 2 + cropState.ox, (h - dh) / 2 + cropState.oy, dw, dh);
 }
 
+const cForma=$('#crop-forma');
+function fijarMedidas(w,h){Object.assign(cropState,{w,h,zoom:1,ox:0,oy:0});cCanvas.width=w;cCanvas.height=h;cZoom.value='1';drawCrop()}
+cForma.addEventListener('change',()=>{const r={'1:1':1,'4:3':4/3,'16:9':16/9,'3:1':3}[cForma.value],b=cropState.base;fijarMedidas(b.w,r?Math.round(b.w/r):b.h)});
+
 function abrirRecorte(file, w, h, titulo = 'Ajustar imagen') {
   return new Promise(async (resolve) => {
     try {
       const bmp = await createImageBitmap(file);
-      Object.assign(cropState, { bmp, w, h, zoom: 1, ox: 0, oy: 0, resolve });
-      cCanvas.width = w; cCanvas.height = h;
-      cZoom.value = '1';
+      Object.assign(cropState, { bmp, base: { w, h }, resolve });
+      cForma.value = 'auto';
       $('#crop-title').textContent = titulo;
       cModal.classList.add('open');
-      drawCrop();
+      fijarMedidas(w, h);
     } catch { resolve(null); }
   });
 }
@@ -845,7 +878,7 @@ try{
  for(const k in D)db.collection(k).onSnapshot(s=>{D[k]=s.docs.map(d=>({...d.data(),id:d.id}));
   if(tab=='admin'&&$('#v input'))return;if(tab=='perfil'&&document.activeElement.matches('input,textarea'))return;render()},fallo);
  db.doc('config/reglas').onSnapshot(x=>{reglas=x.data()?.texto||'';if(tab!='admin')render()},fallo);
- db.doc('config/puntos').onSnapshot(s=>{if(s.exists){cfg={...s.data()};if(tab!='admin')render()}},fallo);
+ db.doc('config/puntos').onSnapshot(s=>{if(s.exists){cfg={...CFG_BASE,...s.data()};if(tab!='admin')render()}},fallo);
  auth.cambio(async u=>{uid=u?.uid;
   const yo=u&&await db.doc('admins/'+uid).get();admin=!!yo?.exists;owner=yo?.data()?.rol=='owner';ban=false;roles={};pararR?.();pararR=null;
   pararR=db.collection('admins').onSnapshot(x=>{roles={};x.docs.forEach(d=>roles[d.id]=d.data().rol||'mod');if(!document.activeElement.matches('input,textarea'))render()},fallo);
