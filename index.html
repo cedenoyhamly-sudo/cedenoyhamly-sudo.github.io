@@ -94,7 +94,7 @@ const auth={
  signOut:()=>sb.auth.signOut(),
  async entrar(){ok(await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}}))},
  cambio(cb){let antes;sb.auth.onAuthStateChange((_,se)=>{const u=se?.user;if(antes===(u?.id||null))return;antes=u?.id||null;
-  setTimeout(()=>cb(u?{uid:u.id,email:u.email,displayName:u.user_metadata?.full_name||u.email}:null))})}};
+  setTimeout(()=>cb(u?{uid:u.id,email:u.email,displayName:u.user_metadata?.full_name||u.email}:null).catch(x=>{msg='Error al cargar tu cuenta: '+x.message;render()}))})}};
 // ===== 5. DATOS Y AJUSTES =====
 const $=s=>document.querySelector(s);
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -130,23 +130,24 @@ const L={niveles:'Chapel List',challenges:'Challenge GCM List',pasados:'Todos lo
  if(tab=='chat')h+=miembro||admin?`<div id="msgs">${chat.map(m=>`<article><div class="i"><small>${e(m.nombre)}</small>${e(m.texto)}</div>${admin?`<button data-do="delmsg" data-id="${m.id}">Borrar</button>`:''}</article>`).join('')||'<p>Sin mensajes todavía.</p>'}</div><input id="txt" maxlength="300" placeholder="Escribe un mensaje" value="${e(borrador)}"><button data-do="enviar">Enviar</button>`:`<p>${ban?'Estás baneado.':'El chat es para miembros aprobados.'}</p>`;
  if(tab=='jugadores')h+=jugadores().map(ficha).join('')||'<p>Los jugadores aparecen al añadir verificadores o victors.</p>';
  if(tab=='perfil'){const p=D.perfiles.find(x=>x.id==uid)||{},l=jugadores(),i=l.findIndex(j=>j.nom.toLowerCase()==String(p.nick||'').toLowerCase());
-  h+=uid?`${p.nick?ficha(i<0?{nom:p.nick,p:0}:l[i],i):''}<label>Fondo de pantalla<input type="file" id="fondo" accept="image/*"></label><label>Banner<input type="file" id="banner" accept="image/*"></label><label>Nombre de jugador<input id="nick" value="${e(p.nick)}"></label><label>Cuenta de GD (opcional)<input id="gd" value="${e(p.gd)}"></label><label>WhatsApp: número o usuario (opcional, solo lo ven los admins)<input id="wa" value="${e(contactos[uid])}"></label><label>Descripción<input id="bio" value="${e(p.bio)}"></label><button data-do="perfil">Guardar perfil</button>`:'<p>Entra con tu cuenta para tener perfil.</p>'}
+  h+=uid?`${p.nick?ficha(i<0?{nom:p.nick,p:0}:l[i],i):''}<label>Fondo de pantalla<input type="file" id="fondo" accept="image/*"></label><label>Banner<input type="file" id="banner" accept="image/*"></label><label>Nombre de jugador<input id="nick" value="${e(p.nick)}"></label><label>Cuenta de GD (opcional)<input id="gd" value="${e(p.gd)}"></label><p><small>Contactos opcionales: solo los ven tú y los admins.</small></p><label>WhatsApp o teléfono<input id="wa" value="${e(contactos[uid]?.wa)}"></label><label>Discord<input id="dc" value="${e(contactos[uid]?.dc)}"></label><label>Facebook<input id="fb" value="${e(contactos[uid]?.fb)}"></label><label>Descripción<input id="bio" value="${e(p.bio)}"></label><button data-do="perfil">Guardar perfil</button>`:'<p>Entra con tu cuenta para tener perfil.</p>'}
  if(tab=='admin'&&admin){const n=edit?D[edit.k].find(x=>x.id==edit.id)||{}:{};
   h+=`<h2>${edit?'Editar':'Añadir'}</h2><label><input type="radio" name="k" value="niveles" style="width:auto" ${!edit||edit.k=='niveles'?'checked':''}> Chapel</label> <label><input type="radio" name="k" value="challenges" style="width:auto" ${edit?.k=='challenges'?'checked':''}> Challenge</label> <label><input type="radio" name="k" value="pasados" style="width:auto" ${edit?.k=='pasados'?'checked':''}> Todos los niveles</label>`+
   [['nombre','Nombre'],['creador','Creador'],['verificador','Verificador'],['victors','Victors (separados por comas)'],['video','Enlace de YouTube (https://)'],['idgd','ID del nivel'],['desc','Descripción'],['pos','Puesto']].map(([f,t])=>`<label>${t}<input id="f_${f}" value="${e(n[f])}"></label>`).join('')+
   `<label>Miniatura<input type="file" id="img" accept="image/*"></label><button data-do="guardar">Guardar</button> <button data-do="nuevo">Limpiar</button>`+
   ['niveles','challenges','pasados'].map(k=>`<h3>${L[k]}</h3>`+orden(k).map((x,i)=>`<article><span class="n">${i+1}</span><div class="i">${e(x.nombre)}</div><button data-do="editar" data-k="${k}" data-id="${e(x.id)}">Editar</button><button data-do="borrar" data-k="${k}" data-id="${e(x.id)}">Borrar</button></article>`).join('')).join('')+
   `<h3>Puntos</h3>`+[['niveles','Puntos del top 1 de Chapel List'],['challenges','Puntos del top 1 de challenges'],['caida','% que baja cada puesto']].map(([f,t])=>`<label>${t}<input type="number" id="c_${f}" value="${e(cfg[f])}"></label>`).join('')+'<button data-do="puntos">Guardar puntos</button>'}
- if(tab=='admin'&&admin)h='<h2>Solicitudes y miembros</h2>'+([...miembros].sort((a,b)=>a.ok-b.ok).map(m=>{const r=roles[m.id],toca=r!='owner'&&m.id!=uid&&(owner||!r),btn=(a,t)=>`<button data-do="${a}" data-id="${e(m.id)}">${t}</button>`;return `<article><div class="i"><b>${e(m.nombre)}</b><small>${e(m.correo)}: ${r||(m.ban?'baneado':m.ok?'miembro':'pendiente')}</small>${contactos[m.id]?`<small>WhatsApp: ${e(contactos[m.id])}</small>`:''}</div>${toca?(m.ok?'':btn('aprobar','Aprobar'))+(r?'':btn('ban',m.ban?'Desbanear':'Banear'))+(owner&&!m.ban?btn('rol',r?'Quitar mod':'Hacer mod'):''):''}</article>`}).join('')||'<p>No hay solicitudes.</p>')+h;
+ if(tab=='admin'&&admin)h='<h2>Solicitudes y miembros</h2>'+([...miembros].sort((a,b)=>a.ok-b.ok).map(m=>{const r=roles[m.id],toca=r!='owner'&&m.id!=uid&&(owner||!r),btn=(a,t)=>`<button data-do="${a}" data-id="${e(m.id)}">${t}</button>`;return `<article><div class="i"><b>${e(m.nombre)}</b><small>${e(m.correo)}: ${r||(m.ban?'baneado':m.ok?'miembro':'pendiente')}</small>${[['wa','WhatsApp'],['dc','Discord'],['fb','Facebook']].map(([k,t])=>contactos[m.id]?.[k]?`<small>${t}: ${e(contactos[m.id][k])}</small>`:'').join('')}</div>${toca?(m.ok?'':btn('aprobar','Aprobar'))+(r?'':btn('ban',m.ban?'Desbanear':'Banear'))+(owner&&!m.ban?btn('rol',r?'Quitar mod':'Hacer mod'):''):''}</article>`}).join('')||'<p>No hay solicitudes.</p>')+h;
  if(tab=='perfil'&&uid&&!admin&&!miembro)h='<p>Tu solicitud está pendiente. Un administrador tiene que aprobarla.</p>';
  if(tab=='reglas')h+=`<p style="white-space:pre-wrap">${e(reglas||'Todavía no hay reglas.')}</p>`;
  if(tab=='admin'&&admin)h+=`<h3>Reglas</h3><textarea id="reglas" rows="8" style="width:100%">${e(reglas)}</textarea><button data-do="reglas">Guardar reglas</button>`;
  if(['niveles','challenges','pasados'].includes(tab))h=`<input id="busca" placeholder="Buscar nivel o jugador" value="${e(busca)}">`+h;
  if(n)h=h.replace(/^<input id="busca"[^>]*>/,'');
- if(tab=='entrar')h=(msg?`<p role="status">${e(msg)}</p>`:'')+'<h2>Entrar o crear cuenta</h2><label>Nombre (solo para crear cuenta)<input id="c_nombre"></label><label>Correo<input id="c_correo" type="email"></label><label>Contraseña (mínimo 6)<input id="c_clave" type="password"></label><button data-do="iniciar">Entrar</button> <button data-do="crear">Crear cuenta</button>';
+ if(tab=='entrar')h=(msg?`<p role="status">${e(msg)}</p>`:'')+`<h2>Entrar o crear cuenta</h2><label>Nombre (solo para crear cuenta)<input id="c_nombre" value="${e(F.n)}"></label><label>Correo<input id="c_correo" type="email" value="${e(F.c)}"></label><label>Contraseña (mínimo 6)<input id="c_clave" type="password"></label><button data-do="iniciar">Entrar</button> <button data-do="crear">Crear cuenta</button>`;
  $('#v').innerHTML=h;filtrar();if(foco=='txt'||foco=='busca')$('#'+foco)?.focus();if($('#msgs'))$('#msgs').scrollTop=1e9}
 async function leerChat(){if(tab!='chat'||!sb||!(miembro||admin))return;const r=await sb.from('chat').select().order('id',{ascending:false}).limit(50);if(r.error)return;const l=r.data.reverse();if(JSON.stringify(l)!=JSON.stringify(chat)){chat=l;render()}}
 setInterval(leerChat,4000);
+const F={};
 function filtrar(){if($('#busca'))document.querySelectorAll('#v article').forEach(a=>a.style.display=a.textContent.toLowerCase().includes(busca.toLowerCase())?'':'none')}
 document.addEventListener('input',ev=>{if(ev.target.id=='txt')borrador=ev.target.value;if(ev.target.id=='busca'){busca=ev.target.value;filtrar()}});
 // ===== 8. ORDENAR PUESTOS =====
@@ -167,13 +168,16 @@ document.addEventListener('click',async ev=>{const art=ev.target.closest('articl
  try{
   if(a=='perfil'){const old=D.perfiles.find(x=>x.id==uid)||{},d={};
    for(const f of['nick','bio','gd'])d[f]=$('#'+f).value.trim();
-   const wa=$('#wa').value.trim();if(!d.nick)throw new Error('Falta el nombre.');
+   const c={};for(const f of['wa','dc','fb'])c[f]=$('#'+f).value.trim();if(!d.nick)throw new Error('Falta el nombre.');
    for(const[f,w,h]of[['fondo',640,400],['banner',640,200]]){const file=$('#'+f).files[0];d[f]=file?(await assets.upload(file,w,h)).id:old[f]||''}
    await db.doc('perfiles/'+uid).set(d);
-   await db.doc('contactos/'+uid).set({wa})}
+   await db.doc('contactos/'+uid).set(c)}
   if(a=='reglas')await db.doc('config/reglas').set({texto:$('#reglas').value.trim()});
   if(a=='iniciar'||a=='crear'){const email=$('#c_correo').value.trim(),password=$('#c_clave').value,full_name=$('#c_nombre').value.trim();
+   F.n=full_name;F.c=email;
+   if(!email||password.length<6)throw new Error('Pon tu correo y una contraseña de 6 o más.');
    if(a=='crear'&&!full_name)throw new Error('Escribe tu nombre.');
+   msg='Un momento…';render();
    const r=a=='crear'?await sb.auth.signUp({email,password,options:{data:{full_name}}}):await sb.auth.signInWithPassword({email,password});
    if(r.error)throw r.error;if(!r.data.session)throw new Error('Falta desactivar Confirm email en Supabase.');
    tab='perfil';msg='';return render()}
@@ -211,8 +215,8 @@ try{
   if(admin)pararR=db.collection('admins').onSnapshot(x=>{roles={};x.docs.forEach(d=>roles[d.id]=d.data().rol||'mod');if(!document.activeElement.matches('input,textarea'))render()},fallo);
   parar?.();parar=null;pararC?.();pararC=null;miembros=[];miembro=false;contactos={};
   const pinta=()=>{if(!document.activeElement.matches('input,textarea'))render()};
-  if(admin)pararC=db.collection('contactos').onSnapshot(s=>{contactos={};s.docs.forEach(d=>contactos[d.id]=d.data().wa);pinta()},fallo);
-  else if(u)pararC=db.doc('contactos/'+uid).onSnapshot(s=>{contactos[s.id]=s.data()?.wa;pinta()},fallo);
+  if(admin)pararC=db.collection('contactos').onSnapshot(s=>{contactos={};s.docs.forEach(d=>contactos[d.id]=d.data());pinta()},fallo);
+  else if(u)pararC=db.doc('contactos/'+uid).onSnapshot(s=>{contactos[s.id]=s.data();pinta()},fallo);
   if(admin)parar=db.collection('miembros').onSnapshot(s=>{miembros=s.docs.map(d=>({...d.data(),id:d.id}));if(tab=='admin'&&!document.activeElement.matches('input,textarea'))render()},fallo);
   else if(u){const r=db.doc('miembros/'+uid);
    if(!(await r.get()).exists)await r.set({nombre:u.displayName||'Sin nombre',correo:u.email||'',ok:false});
