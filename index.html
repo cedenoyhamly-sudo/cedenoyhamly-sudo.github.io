@@ -15,12 +15,14 @@
   --verde: #3c9b35;        /* pestaña activa */
   --texto: #eef3ff;
   --suave: #a9b9e6;
+  --lista-bg: #1c1c1c;     /* color personalizable de tarjetas */
+  --acento: #555;          /* borde/acento personalizable */
   box-sizing: border-box;
   padding-top: env(safe-area-inset-top, 0);
   padding-bottom: env(safe-area-inset-bottom, 0);
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--escritorio); color: var(--texto); font: 14px Tahoma, Verdana, sans-serif; }
+body { margin: 0; background: var(--escritorio); color: var(--texto); font: 14px Tahoma, Verdana, sans-serif; background-size: cover; background-position: center; background-attachment: fixed; }
 
 /* ===== 2. VENTANA Y BARRA DE TÍTULO ===== */
 main { max-width: 660px; margin: 14px auto; background: var(--ventana); border: 3px solid var(--borde); border-radius: 9px 9px 3px 3px; }
@@ -31,32 +33,32 @@ nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; border-bottom: 1px
 section { padding: 10px; }
 
 /* ===== 3. BOTONES Y CASILLAS ===== */
-button, input { font: inherit; border-radius: 3px; padding: 8px 10px; }
+button, input, select { font: inherit; border-radius: 3px; padding: 8px 10px; }
 button { cursor: pointer; color: #0b1a45; border: 1px solid #00337a; background: linear-gradient(#fff, #d6dcf0); }
 button:hover { box-shadow: inset 0 0 0 2px #f7b43c; }
 nav button { flex: 1; }
 nav button.on { background: linear-gradient(#69c95f, var(--verde)); color: #fff; font-weight: bold; }
-input { width: 100%; margin: 4px 0; background: #081232; color: var(--texto); border: 1px solid #5c86d6; }
+input, select { width: 100%; margin: 4px 0; background: #081232; color: var(--texto); border: 1px solid #5c86d6; }
 
 /* ===== 4. TARJETAS DE LAS LISTAS ===== */
 article { display: flex; gap: 10px; align-items: center; background: #142658; border: 1px solid #3565c4; border-radius: 3px; padding: 9px; margin: 8px 0; }
 .th { width: 96px; height: 62px; flex: none; object-fit: cover; background: #233a78; border: 2px solid #dfe6fa; }
 .n { font: bold 20px "Trebuchet MS", sans-serif; min-width: 34px; color: #ffd45c; }
-.i { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.i { flex: 1; min-width: 0; overflow-wrap: anywhere; position: relative; }
 small { color: var(--suave); display: block; }
 a { color: #8fc0ff; }
 
 /* ===== 5. ESTÉTICA NEGRA ORIGINAL ===== */
 body{background:#000}
-main{background:#111;border-color:#555;border-radius:18px;overflow:hidden}
+main{background:rgba(17,17,17,0.92);border-color:var(--acento);border-radius:18px;overflow:hidden;backdrop-filter:blur(4px)}
 header{background:linear-gradient(#5a5a5a,#111 50%,#333);border-radius:0}
 nav{border-color:#333;justify-content:center}
-button,input,textarea{border-radius:14px}
+button,input,textarea,select{border-radius:14px}
 button{background:linear-gradient(#444,#1b1b1b);color:#fff;border-color:#666;transition:transform .15s}
 button:active{transform:scale(.93)}
 nav button.on{background:linear-gradient(#777,#2c2c2c)}
-input,textarea{background:#000;color:#fff;border:1px solid #555}
-article{background:#1c1c1c;border-color:#444;border-radius:14px}
+input,textarea,select{background:#000;color:#fff;border:1px solid #555}
+article{background:var(--lista-bg);border-color:#444;border-radius:14px}
 article[data-ver]{cursor:pointer}
 .th{border-color:#777;border-radius:10px;background:#333}
 .anima>*{animation:sube .3s ease-out}
@@ -66,7 +68,41 @@ article[data-ver]{cursor:pointer}
 #msgs{max-height:50vh;overflow:auto}
 iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:14px}
 
-/* ===== 6. NUEVO PERFIL (ESTILO MODERNO EN TU ESTÉTICA NEGRA) ===== */
+/* Tarjeta de nivel con Banner */
+article.lvl-card {
+  padding: 6px 8px;
+  overflow: hidden;
+  position: relative;
+}
+.lvl-info-wrap {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  padding: 8px 10px;
+  background: #141414;
+  border: 1px solid #333;
+}
+.lvl-banner-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.48;
+  pointer-events: none;
+}
+.lvl-info-in {
+  position: relative;
+  z-index: 1;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.9);
+}
+.lvl-info-in b { color: #fff; font-size: 14.5px; }
+.lvl-info-in small { color: #d6d6d6; }
+
+/* ===== 6. NUEVO PERFIL Y VISTA DE NIVEL (ESTILO MODERNO EN TU ESTÉTICA NEGRA) ===== */
 .perfil {
   background: #161616;
   border: 1px solid #444;
@@ -110,6 +146,15 @@ iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:14px}
   width: 60px;
   height: 60px;
   border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #777;
+  background: #222;
+  flex: none;
+}
+.lvl-view-th {
+  width: 78px;
+  height: 54px;
+  border-radius: 10px;
   object-fit: cover;
   border: 2px solid #777;
   background: #222;
@@ -187,9 +232,7 @@ iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:14px}
   font: bold 16px "Trebuchet MS", sans-serif;
   color: #eee;
 }
-.p-dir-meta {
-  min-width: 0;
-}
+.p-dir-meta { min-width: 0; }
 .p-dir-sub {
   display: flex;
   flex-wrap: wrap;
@@ -300,6 +343,27 @@ iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:14px}
   font-size: 12px;
   color: #666;
 }
+.tema-panel {
+  background: #161616;
+  border: 1px solid #444;
+  border-radius: 14px;
+  padding: 12px;
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tema-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.tema-row input[type="color"] {
+  width: 54px;
+  height: 38px;
+  padding: 2px;
+  cursor: pointer;
+}
 </style></head><body><main>
 <header><h1>Glass Chapel List</h1><span><small id="quien">Conectando…</small> <button data-do="login" id="login">Entrar / Crear cuenta</button></span></header>
 <nav id="nav"></nav><section id="v"></section></main>
@@ -331,6 +395,16 @@ const $=s=>document.querySelector(s);
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let db,assets,uid,admin=false,tab='niveles',edit=null,msg='';
 const D={pasados:[],niveles:[],challenges:[],perfiles:[]};let cfg={niveles:250,challenges:100,caida:7};
+// Tema personalizable (color de lista, borde y fondo de pantalla)
+let tema={fondo:'#000000',lista:'#1c1c1c',acento:'#555555',bgImg:''};
+try{const t=JSON.parse(localStorage.getItem('gc_tema')||'null');if(t)tema={...tema,...t}}catch{}
+function aplicarTema(){
+ document.body.style.backgroundColor=tema.fondo||'#000000';
+ document.body.style.backgroundImage=tema.bgImg?`url("${tema.bgImg}")`:'none';
+ document.documentElement.style.setProperty('--lista-bg',tema.lista||'#1c1c1c');
+ document.documentElement.style.setProperty('--acento',tema.acento||'#555555');
+}
+aplicarTema();
 // ===== 6. PUNTOS Y RANKING =====
 const orden=k=>[...D[k]].sort((a,b)=>a.pos-b.pos);
 const pts=(k,i)=>Math.round(cfg[k]*Math.pow(1-cfg.caida/100,i));
@@ -394,19 +468,64 @@ function ficha(j,i){
    </div>
   </div>
  </div>`}
+// Vista detallada del nivel con estética similar al perfil
+function fichaNivel(n,i,tabName){
+ const q=[...new Set([n.verificador,...lista(n.victors)].filter(Boolean))];
+ const yt=String(n.video||'').match(/(?:youtu\.be\/|v=|shorts\/)([\w-]{11})/);
+ const puntos=tabName=='pasados'?null:pts(tabName,i);
+ const labelLista=tabName=='challenges'?'Challenge GCM List':tabName=='pasados'?'Todos los niveles':'Chapel List';
+ return `<div class="perfil">
+  <div class="p-head">
+   ${n.banner?`<img class="p-bg" alt="" src="${e(n.banner)}">`:''}
+   <div class="p-head-in">
+    <div class="p-ident-wrap">
+     ${n.img?`<img class="lvl-view-th" alt="" src="${e(n.img)}">`:`<span class="lvl-view-th p-avatar-ph">#${i+1}</span>`}
+     <div class="p-ident">
+      <div class="p-badges">
+       <span class="p-rank">#${i+1} · ${labelLista}</span>
+       ${n.idgd?`<span class="p-role">ID: ${e(n.idgd)}</span>`:''}
+      </div>
+      <div class="p-name">${e(n.nombre)}</div>
+      <div class="p-gd">de ${e(n.creador||'Desconocido')}</div>
+     </div>
+    </div>
+    ${puntos!==null?`<div class="p-pts"><b>${puntos}</b><span>puntos</span></div>`:''}
+   </div>
+  </div>
+  <div class="p-body">
+   ${yt?`<iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}" allowfullscreen></iframe>`:''}
+   ${n.desc?`<p class="p-bio">${e(n.desc)}</p>`:`<p class="p-bio">Sin descripción.</p>`}
+   <div class="p-grid">
+    <div class="p-stat"><small>Creador</small><b>${e(n.creador||'Sin poner')}</b></div>
+    <div class="p-stat"><small>Verificador</small><b>${e(n.verificador||'Sin poner')}</b></div>
+    <div class="p-stat"><small>ID del nivel</small><b>${e(n.idgd||'Sin poner')}</b></div>
+    <div class="p-stat"><small>Total de jugadores</small><b>${q.length}</b></div>
+   </div>
+   <div class="p-sec">
+    <small>Lo han pasado (${q.length})</small>
+    <div class="p-chips">${q.length?q.map(x=>`<span class="p-chip">${e(x)}</span>`).join(''):'<span class="p-empty">Nadie todavía</span>'}</div>
+   </div>
+   ${/^https:\/\//.test(n.video)?`<div style="text-align:right"><a href="${e(n.video)}" target="_blank" rel="noopener">Ver en YouTube ↗</a></div>`:''}
+  </div>
+ </div>`;
+}
 // ===== VERIFICACIÓN DE MIEMBROS =====
 let ver=null,verPerfil=null,owner=false,ban=false,roles={},antes='',busca='',reglas='',miembros=[],miembro=false,parar=null,contactos={},pararC=null,pararR=null;
 function render(){
 const L={niveles:'Chapel List',challenges:'Challenge GCM List',pasados:'Todos los niveles'},foco=document.activeElement.id;
- const tabs=[['niveles','Listas'],['jugadores','Jugadores'],['perfil','Mi perfil'],['reglas','Reglas']];if(admin)tabs.push(['admin','Admin']);
+ // Si no tiene cuenta (uid), solo puede ver las Listas
+ if(!uid && !L[tab] && tab!='entrar'){tab='niveles';ver=null;verPerfil=null;}
+ const tabs=[['niveles','Listas']];
+ if(uid){tabs.push(['jugadores','Jugadores'],['perfil','Mi perfil'],['tema','Apariencia'],['reglas','Reglas']);}
+ if(admin)tabs.push(['admin','Admin']);
  $('#nav').innerHTML=tabs.map(([k,t])=>`<button data-tab="${k}" class="${k==tab||(k=='niveles'&&L[tab])?'on':''}">${t}</button>`).join('')+(L[tab]?'<div style="width:100%;display:flex;gap:4px">'+Object.entries(L).map(([k,t])=>`<button data-tab="${k}" class="${k==tab?'on':''}">${t}</button>`).join('')+'</div>':'');
  $('#v').className=antes==tab+ver+'|'+verPerfil?'':'anima';antes=tab+ver+'|'+verPerfil;
  let h=msg?`<p role="status">${e(msg)}</p>`:'';
- if(D[tab]&&tab!='perfiles')h+=orden(tab).map((n,i)=>`<article data-ver="${e(n.id)}"><span class="n">${i+1}</span>${n.img?`<img class="th" alt="" src="${e(n.img)}">`:'<div class="th"></div>'}<div class="i"><b>${e(n.nombre)}</b>${tab=='pasados'?`<small>de ${e(n.creador)}. Pasado por: ${e(n.victors||'nadie')}</small>`:`<small>de ${e(n.creador)}, verificado por ${e(n.verificador)}</small><small>${pts(tab,i)} puntos. Victors: ${e(n.victors||'ninguno')}</small>`}${/^https:\/\//.test(n.video)?`<a href="${e(n.video)}" target="_blank" rel="noopener">Ver vídeo</a>`:''}</div></article>`).join('')||'<p>Todavía no hay nada. Un admin puede añadirlo desde Admin.</p>';
+ if(D[tab]&&tab!='perfiles')h+=orden(tab).map((n,i)=>`<article class="lvl-card" data-ver="${e(n.id)}"><span class="n">${i+1}</span>${n.img?`<img class="th" alt="" src="${e(n.img)}">`:'<div class="th"></div>'}<div class="lvl-info-wrap">${n.banner?`<img class="lvl-banner-bg" alt="" src="${e(n.banner)}">`:''}<div class="lvl-info-in"><b>${e(n.nombre)}</b>${tab=='pasados'?`<small>de ${e(n.creador)}. Pasado por: ${e(n.victors||'nadie')}</small>`:`<small>de ${e(n.creador)}, verificado por ${e(n.verificador)}</small><small>${pts(tab,i)} puntos. Victors: ${e(n.victors||'ninguno')}</small>`}${/^https:\/\//.test(n.video)?`<a href="${e(n.video)}" target="_blank" rel="noopener">Ver vídeo</a>`:''}</div></div></article>`).join('')||'<p>Todavía no hay nada. Un admin puede añadirlo desde Admin.</p>';
  const n=L[tab]&&ver&&D[tab].find(x=>x.id==ver);
- if(n){const i=orden(tab).findIndex(x=>x.id==ver),q=[...new Set([n.verificador,...lista(n.victors)].filter(Boolean))],yt=String(n.video).match(/(?:youtu\.be\/|v=|shorts\/)([\w-]{11})/);
-  h=`<button data-do="volver">← Volver</button><h2>#${i+1} ${e(n.nombre)}</h2>${yt?`<iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}" allowfullscreen></iframe>`:''}<p style="white-space:pre-wrap">${e(n.desc||'Sin descripción.')}</p><p>ID: ${e(n.idgd||'sin poner')}<br>Creador: ${e(n.creador)}<br>Verificador: ${e(n.verificador||'sin poner')}${tab=='pasados'?'':`<br>Puntos: ${pts(tab,i)}`}<br>Lo han pasado ${q.length}: ${e(q.join(', ')||'nadie')}</p>${/^https:\/\//.test(n.video)?`<a href="${e(n.video)}" target="_blank" rel="noopener">Ver en YouTube</a>`:''}`}
- if(tab=='jugadores'){
+ if(n){const i=orden(tab).findIndex(x=>x.id==ver);
+  h=`<button data-do="volver">← Volver</button>`+fichaNivel(n,i,tab);}
+ if(tab=='jugadores'&&uid){
   const l=jugadores();
   const mapaRanking=new Map(l.map((j,idx)=>[j.nom.toLowerCase(),{j,idx}]));
   const nombresSet=new Set(l.map(j=>j.nom.toLowerCase()));
@@ -440,12 +559,26 @@ const L={niveles:'Chapel List',challenges:'Challenge GCM List',pasados:'Todos lo
    }).join('')||'<p>No se encontraron perfiles con ese nombre.</p>');
   }
  }
+ if(tab=='tema'&&uid){
+  h+=`<div class="tema-panel">
+   <h3 style="margin:0">Personalizar apariencia</h3>
+   <small>Elige los colores de la lista o pon una imagen de fondo de pantalla.</small>
+   <label>Color de fondo de la página<div class="tema-row"><input type="color" id="t_fondo" value="${e(tema.fondo||'#000000')}"><span>${e(tema.fondo||'#000000')}</span></div></label>
+   <label>Color de las tarjetas de la lista<div class="tema-row"><input type="color" id="t_lista" value="${e(tema.lista||'#1c1c1c')}"><span>${e(tema.lista||'#1c1c1c')}</span></div></label>
+   <label>Color del borde principal<div class="tema-row"><input type="color" id="t_acento" value="${e(tema.acento||'#555555')}"><span>${e(tema.acento||'#555555')}</span></div></label>
+   <label>Fondo de pantalla (imagen)<input type="file" id="t_bgImg" accept="image/*"></label>
+   <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button data-do="tema_guardar">Aplicar cambios</button>
+    <button data-do="tema_reset">Restablecer por defecto</button>
+   </div>
+  </div>`;
+ }
  if(tab=='perfil'){const p=D.perfiles.find(x=>x.id==uid)||{},l=jugadores(),i=l.findIndex(j=>j.nom.toLowerCase()==String(p.nick||'').toLowerCase());
   h+=uid?`${p.nick?ficha(i<0?{nom:p.nick,p:0}:l[i],i):''}<label>Foto de perfil<input type="file" id="fondo" accept="image/*"></label><label>Banner<input type="file" id="banner" accept="image/*"></label><label>Nombre de jugador<input id="nick" value="${e(p.nick)}"></label><label>Cuenta de GD (opcional)<input id="gd" value="${e(p.gd)}"></label><h3>Mis redes</h3><p><small>Contactos opcionales: solo los ven tú y los admins.</small></p><label><b class="ico" style="background:#1f8f4e">W</b> WhatsApp o teléfono<input id="wa" value="${e(contactos[uid]?.wa)}"></label><label><b class="ico" style="background:#4752c4">D</b> Discord<input id="dc" value="${e(contactos[uid]?.dc)}"></label><label><b class="ico" style="background:#1757b0">F</b> Facebook<input id="fb" value="${e(contactos[uid]?.fb)}"></label><label>Descripción<input id="bio" value="${e(p.bio)}"></label><button data-do="perfil">Guardar perfil</button>`:'<p>Entra con tu cuenta para tener perfil.</p>'}
  if(tab=='admin'&&admin){const n=edit?D[edit.k].find(x=>x.id==edit.id)||{}:{};
   h+=`<h2>${edit?'Editar':'Añadir'}</h2><label><input type="radio" name="k" value="niveles" style="width:auto" ${!edit||edit.k=='niveles'?'checked':''}> Chapel</label> <label><input type="radio" name="k" value="challenges" style="width:auto" ${edit?.k=='challenges'?'checked':''}> Challenge</label> <label><input type="radio" name="k" value="pasados" style="width:auto" ${edit?.k=='pasados'?'checked':''}> Todos los niveles</label>`+
   [['nombre','Nombre'],['creador','Creador'],['verificador','Verificador'],['victors','Victors (separados por comas)'],['video','Enlace de YouTube (https://)'],['idgd','ID del nivel'],['desc','Descripción'],['pos','Puesto']].map(([f,t])=>`<label>${t}<input id="f_${f}" value="${e(n[f])}"></label>`).join('')+
-  `<label>Miniatura<input type="file" id="img" accept="image/*"></label><button data-do="guardar">Guardar</button> <button data-do="nuevo">Limpiar</button>`+
+  `<label>Miniatura<input type="file" id="img" accept="image/*"></label><label>Banner del nivel<input type="file" id="banner_lvl" accept="image/*"></label><button data-do="guardar">Guardar</button> <button data-do="nuevo">Limpiar</button>`+
   ['niveles','challenges','pasados'].map(k=>`<h3>${L[k]}</h3>`+orden(k).map((x,i)=>`<article><span class="n">${i+1}</span><div class="i">${e(x.nombre)}</div><button data-do="editar" data-k="${k}" data-id="${e(x.id)}">Editar</button><button data-do="borrar" data-k="${k}" data-id="${e(x.id)}">Borrar</button></article>`).join('')).join('')+
   `<h3>Puntos</h3>`+[['niveles','Puntos del top 1 de Chapel List'],['challenges','Puntos del top 1 de challenges'],['caida','% que baja cada puesto']].map(([f,t])=>`<label>${t}<input type="number" id="c_${f}" value="${e(cfg[f])}"></label>`).join('')+'<button data-do="puntos">Guardar puntos</button>'}
  if(tab=='admin'&&admin)h='<h2>Solicitudes y miembros</h2>'+([...miembros].sort((a,b)=>a.ok-b.ok).map(m=>{const r=roles[m.id],toca=r!='owner'&&m.id!=uid&&(owner||!r),btn=(a,t)=>`<button data-do="${a}" data-id="${e(m.id)}">${t}</button>`;return `<article><div class="i"><b>${e(m.nombre)}</b><small>${e(m.correo)}: ${r||(m.ban?'baneado':m.ok?'miembro':'pendiente')}</small>${[['wa','WhatsApp'],['dc','Discord'],['fb','Facebook']].map(([k,t])=>contactos[m.id]?.[k]?`<small>${t}: ${e(contactos[m.id][k])}</small>`:'').join('')}</div>${toca?(m.ok?'':btn('aprobar','Aprobar'))+(r?'':btn('ban',m.ban?'Desbanear':'Banear'))+(owner&&!m.ban?btn('rol',r?'Quitar mod':'Hacer mod'):''):''}</article>`}).join('')||'<p>No hay solicitudes.</p>')+h;
@@ -477,6 +610,20 @@ document.addEventListener('click',async ev=>{const art=ev.target.closest('articl
  if(!db){msg='Sin conexión con la base de datos.';return render()}
  b.disabled=true;
  try{
+  if(a=='tema_guardar'){
+   tema.fondo=$('#t_fondo').value;
+   tema.lista=$('#t_lista').value;
+   tema.acento=$('#t_acento').value;
+   const file=$('#t_bgImg').files[0];
+   if(file){tema.bgImg=(await assets.upload(file,1280,720)).id}
+   localStorage.setItem('gc_tema',JSON.stringify(tema));
+   aplicarTema();
+  }
+  if(a=='tema_reset'){
+   tema={fondo:'#000000',lista:'#1c1c1c',acento:'#555555',bgImg:''};
+   localStorage.removeItem('gc_tema');
+   aplicarTema();
+  }
   if(a=='perfil'){const old=D.perfiles.find(x=>x.id==uid)||{},d={};
    for(const f of['nick','bio','gd'])d[f]=$('#'+f).value.trim();
    const c={};for(const f of['wa','dc','fb'])c[f]=$('#'+f).value.trim();if(!d.nick)throw new Error('Falta el nombre.');
@@ -502,6 +649,7 @@ document.addEventListener('click',async ev=>{const art=ev.target.closest('articl
    const item={...old,id:old?.id||'n'+Date.now()};for(const f of['nombre','creador','verificador','victors','video','idgd','desc'])item[f]=$('#f_'+f).value.trim();
    if(!item.nombre)throw new Error('Falta el nombre.');
    const file=$('#img').files[0];if(file){if(!assets)throw new Error('No se pueden subir imágenes aquí.');item.img=(await assets.upload(file)).id}
+   const bFile=$('#banner_lvl').files[0];if(bFile){if(!assets)throw new Error('No se pueden subir imágenes aquí.');item.banner=(await assets.upload(bFile,640,200)).id}
    await colocar(K,item,parseInt($('#f_pos').value)||old?.pos||999);edit=null}
   msg='Guardado.'}catch(x){msg='No se pudo: '+x.message}
  b.disabled=false;render()});
