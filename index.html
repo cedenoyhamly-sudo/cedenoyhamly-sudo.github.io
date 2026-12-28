@@ -364,9 +364,96 @@ article.lvl-card {
   padding: 2px;
   cursor: pointer;
 }
+
+/* ===== 7. MODAL DE RECORTE DE IMÁGENES ===== */
+#crop-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(0, 0, 0, 0.88);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+#crop-modal.open { display: flex; }
+.crop-box {
+  background: #161616;
+  border: 2px solid var(--acento, #555);
+  border-radius: 16px;
+  padding: 14px;
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: #fff;
+}
+.crop-box h3 { margin: 0; font-size: 16px; }
+.crop-stage {
+  position: relative;
+  width: 100%;
+  height: 260px;
+  background: #080808;
+  border: 1px solid #444;
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  cursor: grab;
+}
+.crop-stage:active { cursor: grabbing; }
+.crop-stage canvas {
+  max-width: 100%;
+  max-height: 100%;
+  border: 2px dashed #fff;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.55);
+  border-radius: 6px;
+}
+.crop-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #ccc;
+}
+.crop-controls input[type="range"] {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  accent-color: #3a8cff;
+}
+.crop-btns {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
 </style></head><body><main>
 <header><h1>Glass Chapel List</h1><span><small id="quien">Conectando…</small> <button data-do="login" id="login">Entrar / Crear cuenta</button></span></header>
 <nav id="nav"></nav><section id="v"></section></main>
+
+<div id="crop-modal" role="dialog" aria-modal="true" aria-label="Recortar imagen">
+  <div class="crop-box">
+    <h3 id="crop-title">Ajustar imagen</h3>
+    <small>Arrastra la imagen para moverla y usa la barra para hacer zoom.</small>
+    <div class="crop-stage" id="crop-stage">
+      <canvas id="crop-canvas"></canvas>
+    </div>
+    <div class="crop-controls">
+      <span>Zoom</span>
+      <input type="range" id="crop-zoom" min="1" max="3" step="0.01" value="1">
+      <button type="button" id="crop-reset" style="padding:4px 8px;font-size:12px">Centrar</button>
+    </div>
+    <div class="crop-btns">
+      <button type="button" id="crop-cancel">Cancelar</button>
+      <button type="button" id="crop-ok" style="background:linear-gradient(#69c95f,var(--verde));font-weight:bold">Aplicar recorte</button>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 // ===== PEGA AQUÍ TUS DATOS DE SUPABASE =====
@@ -655,11 +742,103 @@ document.addEventListener('click',async ev=>{const art=ev.target.closest('articl
  b.disabled=false;render()});
 render();
 // ===== 10. SESIÓN Y BASE DE DATOS (SUPABASE) =====
-// Las miniaturas se reducen y se guardan dentro de la base de datos
-assets={async upload(file,w=320,h=200){const b=await createImageBitmap(file),c=document.createElement('canvas');
- c.width=w;c.height=h;const k=Math.max(w/b.width,h/b.height);
- c.getContext('2d').drawImage(b,(w-b.width*k)/2,(h-b.height*k)/2,b.width*k,b.height*k);
- return{id:c.toDataURL('image/jpeg',.75)}}};
+const cropState = { pending: {}, resolve: null, bmp: null, w: 320, h: 200, zoom: 1, ox: 0, oy: 0, drag: false, lx: 0, ly: 0 };
+const cModal = $('#crop-modal'), cCanvas = $('#crop-canvas'), cCtx = cCanvas.getContext('2d'), cZoom = $('#crop-zoom');
+
+function drawCrop() {
+  if (!cropState.bmp) return;
+  const { bmp, w, h, zoom, ox, oy } = cropState;
+  const baseScale = Math.max(w / bmp.width, h / bmp.height);
+  const scale = baseScale * zoom;
+  const dw = bmp.width * scale, dh = bmp.height * scale;
+  const maxOx = Math.max(0, (dw - w) / 2);
+  const maxOy = Math.max(0, (dh - h) / 2);
+  cropState.ox = Math.max(-maxOx, Math.min(maxOx, ox));
+  cropState.oy = Math.max(-maxOy, Math.min(maxOy, oy));
+  cCtx.clearRect(0, 0, w, h);
+  cCtx.drawImage(bmp, (w - dw) / 2 + cropState.ox, (h - dh) / 2 + cropState.oy, dw, dh);
+}
+
+function abrirRecorte(file, w, h, titulo = 'Ajustar imagen') {
+  return new Promise(async (resolve) => {
+    try {
+      const bmp = await createImageBitmap(file);
+      Object.assign(cropState, { bmp, w, h, zoom: 1, ox: 0, oy: 0, resolve });
+      cCanvas.width = w; cCanvas.height = h;
+      cZoom.value = '1';
+      $('#crop-title').textContent = titulo;
+      cModal.classList.add('open');
+      drawCrop();
+    } catch { resolve(null); }
+  });
+}
+
+cZoom.addEventListener('input', () => { cropState.zoom = parseFloat(cZoom.value); drawCrop(); });
+$('#crop-reset').addEventListener('click', () => { cropState.zoom = 1; cropState.ox = 0; cropState.oy = 0; cZoom.value = '1'; drawCrop(); });
+$('#crop-cancel').addEventListener('click', () => { cModal.classList.remove('open'); cropState.resolve?.(null); });
+$('#crop-ok').addEventListener('click', () => {
+  const dataUrl = cCanvas.toDataURL('image/jpeg', 0.8);
+  cModal.classList.remove('open');
+  cropState.resolve?.(dataUrl);
+});
+
+const getPos = ev => ev.touches ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY } : { x: ev.clientX, y: ev.clientY };
+const startDrag = ev => { cropState.drag = true; const p = getPos(ev); cropState.lx = p.x; cropState.ly = p.y; };
+const moveDrag = ev => {
+  if (!cropState.drag) return;
+  const p = getPos(ev);
+  const rect = cCanvas.getBoundingClientRect();
+  const ratioX = cCanvas.width / (rect.width || 1);
+  const ratioY = cCanvas.height / (rect.height || 1);
+  cropState.ox += (p.x - cropState.lx) * ratioX;
+  cropState.oy += (p.y - cropState.ly) * ratioY;
+  cropState.lx = p.x; cropState.ly = p.y;
+  drawCrop();
+};
+const endDrag = () => { cropState.drag = false; };
+const stage = $('#crop-stage');
+stage.addEventListener('mousedown', startDrag); window.addEventListener('mousemove', moveDrag); window.addEventListener('mouseup', endDrag);
+stage.addEventListener('touchstart', startDrag, { passive: true }); window.addEventListener('touchmove', moveDrag, { passive: true }); window.addEventListener('touchend', endDrag);
+
+const MAPA_FOTOS = {
+  fondo:      { w: 400, h: 400, t: 'Recortar foto de perfil' },
+  banner:     { w: 640, h: 200, t: 'Recortar banner de perfil' },
+  img:        { w: 320, h: 200, t: 'Recortar miniatura del nivel' },
+  banner_lvl: { w: 640, h: 200, t: 'Recortar banner del nivel' },
+  t_bgImg:    { w: 1280, h: 720, t: 'Recortar fondo de pantalla' }
+};
+document.addEventListener('change', async ev => {
+  const inp = ev.target;
+  if (inp.type !== 'file' || !inp.files?.[0]) return;
+  const cfgFoto = MAPA_FOTOS[inp.id] || { w: 640, h: 360, t: 'Recortar imagen' };
+  const recortada = await abrirRecorte(inp.files[0], cfgFoto.w, cfgFoto.h, cfgFoto.t);
+  if (recortada) {
+    cropState.pending[inp.id] = recortada;
+    inp.dataset.recortada = '1';
+  } else {
+    inp.value = '';
+    delete cropState.pending[inp.id];
+    delete inp.dataset.recortada;
+  }
+});
+
+assets = {
+  async upload(file, w = 320, h = 200) {
+    for (const key in cropState.pending) {
+      const el = $('#' + key);
+      if (el && el.files?.[0] === file) {
+        const res = cropState.pending[key];
+        delete cropState.pending[key];
+        return { id: res };
+      }
+    }
+    const b = await createImageBitmap(file), c = document.createElement('canvas');
+    c.width = w; c.height = h; const k = Math.max(w / b.width, h / b.height);
+    c.getContext('2d').drawImage(b, (w - b.width * k) / 2, (h - b.height * k) / 2, b.width * k, b.height * k);
+    return { id: c.toDataURL('image/jpeg', .75) };
+  }
+};
+
 try{
  sb=supabase.createClient(SUPA_URL,SUPA_KEY);db=base;
  const fallo=x=>{msg='Error de Supabase: '+x.message;render()};
