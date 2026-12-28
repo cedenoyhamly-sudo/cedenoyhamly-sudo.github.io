@@ -100,6 +100,28 @@ iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:14px}
   align-items: flex-end;
   gap: 10px;
 }
+.p-ident-wrap {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.p-avatar {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #777;
+  background: #222;
+  flex: none;
+}
+.p-avatar-ph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: bold 22px "Trebuchet MS", sans-serif;
+  color: #eee;
+}
 .p-ident { min-width: 0; }
 .p-rank {
   display: inline-block;
@@ -260,15 +282,20 @@ function ficha(j,i){
  const q=j.nom.toLowerCase(),p=D.perfiles.find(x=>String(x.nick||'').toLowerCase()==q)||{};
  const hechos=orden('niveles').filter(n=>[n.verificador,...lista(n.victors)].some(x=>String(x||'').trim().toLowerCase()==q)).map(n=>n.nombre);
  const ch=orden('challenges').filter(n=>[n.verificador,...lista(n.victors)].some(x=>String(x||'').trim().toLowerCase()==q)).map(n=>n.nombre);
- const bg=p.banner||p.fondo||'';
+ const banner=p.banner||'';
+ const avatar=p.fondo||'';
+ const inicial=e((j.nom||'?').trim().charAt(0).toUpperCase()||'?');
  return `<div class="perfil">
   <div class="p-head">
-   ${bg?`<img class="p-bg" alt="" src="${e(bg)}">`:''}
+   ${banner?`<img class="p-bg" alt="" src="${e(banner)}">`:''}
    <div class="p-head-in">
-    <div class="p-ident">
-     <span class="p-rank">${i<0?'Sin puesto':'#'+(i+1)+' en el ranking'}</span>
-     <div class="p-name">${e(j.nom)}</div>
-     ${p.gd?`<div class="p-gd">GD: ${e(p.gd)}</div>`:''}
+    <div class="p-ident-wrap">
+     ${avatar?`<img class="p-avatar" alt="" src="${e(avatar)}">`:`<span class="p-avatar p-avatar-ph">${inicial}</span>`}
+     <div class="p-ident">
+      <span class="p-rank">${i<0?'Sin puesto':'#'+(i+1)+' en el ranking'}</span>
+      <div class="p-name">${e(j.nom)}</div>
+      ${p.gd?`<div class="p-gd">GD: ${e(p.gd)}</div>`:''}
+     </div>
     </div>
     <div class="p-pts"><b>${j.p}</b><span>puntos</span></div>
    </div>
@@ -306,7 +333,7 @@ const L={niveles:'Chapel List',challenges:'Challenge GCM List',pasados:'Todos lo
  if(tab=='chat')h+=miembro||admin?`<div id="msgs">${chat.map(m=>`<article><div class="i"><small>${e(m.nombre)}</small>${e(m.texto)}</div>${admin?`<button data-do="delmsg" data-id="${m.id}">Borrar</button>`:''}</article>`).join('')||'<p>Sin mensajes todavía.</p>'}</div><input id="txt" maxlength="300" placeholder="Escribe un mensaje" value="${e(borrador)}"><button data-do="enviar">Enviar</button>`:`<p>${ban?'Estás baneado.':'El chat es para miembros aprobados.'}</p>`;
  if(tab=='jugadores')h+=jugadores().map(ficha).join('')||'<p>Los jugadores aparecen al añadir verificadores o victors.</p>';
  if(tab=='perfil'){const p=D.perfiles.find(x=>x.id==uid)||{},l=jugadores(),i=l.findIndex(j=>j.nom.toLowerCase()==String(p.nick||'').toLowerCase());
-  h+=uid?`${p.nick?ficha(i<0?{nom:p.nick,p:0}:l[i],i):''}<label>Fondo de pantalla<input type="file" id="fondo" accept="image/*"></label><label>Banner<input type="file" id="banner" accept="image/*"></label><label>Nombre de jugador<input id="nick" value="${e(p.nick)}"></label><label>Cuenta de GD (opcional)<input id="gd" value="${e(p.gd)}"></label><h3>Mis redes</h3><p><small>Contactos opcionales: solo los ven tú y los admins.</small></p><label><b class="ico" style="background:#1f8f4e">W</b> WhatsApp o teléfono<input id="wa" value="${e(contactos[uid]?.wa)}"></label><label><b class="ico" style="background:#4752c4">D</b> Discord<input id="dc" value="${e(contactos[uid]?.dc)}"></label><label><b class="ico" style="background:#1757b0">F</b> Facebook<input id="fb" value="${e(contactos[uid]?.fb)}"></label><label>Descripción<input id="bio" value="${e(p.bio)}"></label><button data-do="perfil">Guardar perfil</button>`:'<p>Entra con tu cuenta para tener perfil.</p>'}
+  h+=uid?`${p.nick?ficha(i<0?{nom:p.nick,p:0}:l[i],i):''}<label>Foto de perfil<input type="file" id="fondo" accept="image/*"></label><label>Banner<input type="file" id="banner" accept="image/*"></label><label>Nombre de jugador<input id="nick" value="${e(p.nick)}"></label><label>Cuenta de GD (opcional)<input id="gd" value="${e(p.gd)}"></label><h3>Mis redes</h3><p><small>Contactos opcionales: solo los ven tú y los admins.</small></p><label><b class="ico" style="background:#1f8f4e">W</b> WhatsApp o teléfono<input id="wa" value="${e(contactos[uid]?.wa)}"></label><label><b class="ico" style="background:#4752c4">D</b> Discord<input id="dc" value="${e(contactos[uid]?.dc)}"></label><label><b class="ico" style="background:#1757b0">F</b> Facebook<input id="fb" value="${e(contactos[uid]?.fb)}"></label><label>Descripción<input id="bio" value="${e(p.bio)}"></label><button data-do="perfil">Guardar perfil</button>`:'<p>Entra con tu cuenta para tener perfil.</p>'}
  if(tab=='admin'&&admin){const n=edit?D[edit.k].find(x=>x.id==edit.id)||{}:{};
   h+=`<h2>${edit?'Editar':'Añadir'}</h2><label><input type="radio" name="k" value="niveles" style="width:auto" ${!edit||edit.k=='niveles'?'checked':''}> Chapel</label> <label><input type="radio" name="k" value="challenges" style="width:auto" ${edit?.k=='challenges'?'checked':''}> Challenge</label> <label><input type="radio" name="k" value="pasados" style="width:auto" ${edit?.k=='pasados'?'checked':''}> Todos los niveles</label>`+
   [['nombre','Nombre'],['creador','Creador'],['verificador','Verificador'],['victors','Victors (separados por comas)'],['video','Enlace de YouTube (https://)'],['idgd','ID del nivel'],['desc','Descripción'],['pos','Puesto']].map(([f,t])=>`<label>${t}<input id="f_${f}" value="${e(n[f])}"></label>`).join('')+
