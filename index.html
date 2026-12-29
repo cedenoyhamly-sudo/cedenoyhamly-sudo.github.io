@@ -594,7 +594,7 @@ function fichaNivel(n,i,tabName){
        ${n.idgd?`<span class="p-role">ID: ${e(n.idgd)}</span>`:''}
       </div>
       <div class="p-name">${e(n.nombre)}</div>
-      <div class="p-gd">de ${e(n.creador||'Desconocido')}</div>
+      ${tabName=='pasados'?'':`<div class="p-gd">de ${e(n.creador||'Desconocido')}</div>`}
      </div>
     </div>
     ${puntos!==null?`<div class="p-pts"><b>${puntos}</b><span>puntos</span></div>`:''}
@@ -604,7 +604,7 @@ function fichaNivel(n,i,tabName){
    ${yt?`<iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}" allowfullscreen></iframe>`:''}
    ${n.desc?`<p class="p-bio">${e(n.desc)}</p>`:`<p class="p-bio">Sin descripción.</p>`}
    <div class="p-grid">
-    <div class="p-stat"><small>Creador</small><b>${e(n.creador||'Sin poner')}</b></div>
+    ${tabName=='pasados'?'':`<div class="p-stat"><small>Creador</small><b>${e(n.creador||'Sin poner')}</b></div>`}
     ${tabName=='pasados'?'':`<div class="p-stat"><small>Verificador</small><b>${e(n.verificador||'Sin poner')}</b></div>`}
     <div class="p-stat"><small>ID del nivel</small><b>${e(n.idgd||'Sin poner')}</b></div>
     <div class="p-stat"><small>Total de jugadores</small><b>${q.length}</b></div>
@@ -623,7 +623,7 @@ function dOp(k,def){return (k in detOpen?detOpen[k]:def)?'open':''}
 function renderAdmin(){
  const n=edit?D[edit.k].find(x=>x.id==edit.id)||{}:{};
  const campo=([f,t])=>`<label>${t}<input id="f_${f}" value="${e(n[f])}"></label>`;
- const basicos=[['nombre','Nombre'],['creador','Creador'],...(admK=='pasados'?[]:[['verificador','Verificador']]),['victors','Victors (separados por comas)'],['video','Enlace de YouTube (https://)']];
+ const basicos=[['nombre','Nombre'],...(admK=='pasados'?[]:[['creador','Creador'],['verificador','Verificador']]),['victors','Victors (separados por comas)'],['video','Enlace de YouTube (https://)']];
  const solic=[...miembros].sort((a,b)=>a.ok-b.ok).map(m=>{const r=roles[m.id],toca=r!='owner'&&m.id!=uid&&(owner||!r),btn=(a,t)=>`<button data-do="${a}" data-id="${e(m.id)}">${t}</button>`;return `<article><div class="i"><b>${e(m.nombre)}</b><small>${e(m.correo)}: ${r||(m.ban?'baneado':m.ok?'miembro':'pendiente')}</small>${[['wa','WhatsApp'],['dc','Discord'],['fb','Facebook']].map(([k,t])=>contactos[m.id]?.[k]?`<small>${t}: ${e(contactos[m.id][k])}</small>`:'').join('')}</div>${toca?(m.ok?'':btn('aprobar','Aprobar'))+(r?'':btn('ban',m.ban?'Desbanear':'Banear'))+(owner&&!m.ban?btn('rol',r?'Quitar mod':'Hacer mod'):''):''}</article>`}).join('')||'<p>No hay solicitudes.</p>';
  const items=orden(admK).map((x,i)=>`<article><span class="n">${i+1}</span><div class="i">${e(x.nombre)}</div><button data-do="editar" data-k="${admK}" data-id="${e(x.id)}">Editar</button><button data-do="borrar" data-k="${admK}" data-id="${e(x.id)}">Borrar</button></article>`).join('')||'<p>Esta lista está vacía.</p>';
  const plegable=(k,t,c,def)=>`<details class="adm-sec" data-det="${k}" ${dOp(k,def)}><summary>${t}</summary>${c}</details>`;
@@ -649,7 +649,7 @@ const foco=document.activeElement.id;
  $('#nav').innerHTML=tabs.map(([k,t])=>`<button data-tab="${k}" class="${k==tab||(k=='niveles'&&L[tab])?'on':''}">${t}</button>`).join('')+(L[tab]?'<div style="width:100%;display:flex;gap:4px">'+Object.entries(L).map(([k,t])=>`<button data-tab="${k}" class="${k==tab?'on':''}">${t}</button>`).join('')+'</div>':'');
  $('#v').className=antes==tab+ver+'|'+verPerfil?'':'anima';antes=tab+ver+'|'+verPerfil;
  let h=msg?`<p role="status">${e(msg)}</p>`:'';
- if(D[tab]&&tab!='perfiles')h+=orden(tab).map((n,i)=>`<article class="lvl-card" data-ver="${e(n.id)}"><span class="n">${i+1}</span>${n.img?`<img class="th" alt="" src="${e(n.img)}">`:'<div class="th"></div>'}<div class="lvl-info-wrap">${n.banner?`<img class="lvl-banner-bg" alt="" src="${e(n.banner)}">`:''}<div class="lvl-info-in"><b>${e(n.nombre)}</b>${tab=='pasados'?`<small>de ${e(n.creador)}. Pasado por: ${e(quienes(n,'pasados').join(', ')||'nadie')}</small>`:`<small>de ${e(n.creador)}, verificado por ${e(n.verificador)}</small><small>${pts(tab,i)} puntos. Victors: ${e(n.victors||'ninguno')}</small>`}${/^https:\/\//.test(n.video)?`<a href="${e(n.video)}" target="_blank" rel="noopener">Ver vídeo</a>`:''}</div></div></article>`).join('')||'<p>Todavía no hay nada. Un admin puede añadirlo desde Admin.</p>';
+ if(D[tab]&&tab!='perfiles')h+=orden(tab).map((n,i)=>`<article class="lvl-card" data-ver="${e(n.id)}"><span class="n">${i+1}</span>${n.img?`<img class="th" alt="" src="${e(n.img)}">`:'<div class="th"></div>'}<div class="lvl-info-wrap">${n.banner?`<img class="lvl-banner-bg" alt="" src="${e(n.banner)}">`:''}<div class="lvl-info-in"><b>${e(n.nombre)}</b>${tab=='pasados'?`<small>Pasado por: ${e(quienes(n,'pasados').join(', ')||'nadie')}</small>`:`<small>de ${e(n.creador)}, verificado por ${e(n.verificador)}</small><small>${pts(tab,i)} puntos. Victors: ${e(n.victors||'ninguno')}</small>`}${/^https:\/\//.test(n.video)?`<a href="${e(n.video)}" target="_blank" rel="noopener">Ver vídeo</a>`:''}</div></div></article>`).join('')||'<p>Todavía no hay nada. Un admin puede añadirlo desde Admin.</p>';
  const n=L[tab]&&ver&&D[tab].find(x=>x.id==ver);
  if(n){const i=orden(tab).findIndex(x=>x.id==ver);
   h=`<button data-do="volver">← Volver</button>`+fichaNivel(n,i,tab);}
