@@ -509,14 +509,19 @@ function aplicarTema(){
 aplicarTema();
 // ===== 6. PUNTOS Y RANKING =====
 const orden=k=>[...D[k]].sort((a,b)=>a.pos-b.pos);
-const pts=(k,i)=>Math.round((cfg[k]??CFG_BASE[k])*Math.pow(1-cfg.caida/100,i));
+const tope=k=>cfg[k]??CFG_BASE[k];                      // top 1 para quien completa
+const topeVer=k=>cfg['ver_'+k]??Math.round(tope(k)*1.25); // top 1 para el verificador
+const caida=k=>cfg['caida_'+k]??cfg.caida;                // % que baja cada puesto
+const baja=(v,k,i)=>Math.round(v*Math.pow(1-caida(k)/100,i));
+const pts=(k,i)=>baja(tope(k),k,i);
+const ptsVer=(k,i)=>baja(topeVer(k),k,i);
 const lista=s=>String(s||'').split(',').map(x=>x.trim()).filter(Boolean);
 // En Main Extreme (pasados) no hay verificador
 const quienes=(n,k)=>k=='pasados'?lista(n.victors):[n.verificador,...lista(n.victors)].map(x=>String(x||'').trim()).filter(Boolean);
 const RK={chapel:['niveles','challenges'],main:['pasados']};
 function jugadores(keys=RK.chapel){const m={};for(const k of keys)orden(k).forEach((n,i)=>{
  const hechos=new Map(quienes(n,k).map(x=>[x.toLowerCase(),x]));
- hechos.forEach((nom,key)=>{m[key]??={nom,p:0,h:[]};m[key].p+=pts(k,i);m[key].h.push(n.nombre)})});
+ hechos.forEach((nom,key)=>{m[key]??={nom,p:0,h:[]};m[key].p+=k!='pasados'&&key==String(n.verificador||'').trim().toLowerCase()?ptsVer(k,i):pts(k,i);m[key].h.push(n.nombre)})});
  return Object.values(m).sort((a,b)=>b.p-a.p)}
 // ===== 7. LO QUE SE VE EN CADA PESTAÑA =====
 // Tarjeta de perfil moderna en estética negra
@@ -580,7 +585,7 @@ function ficha(j,i,rk='chapel'){
 function fichaNivel(n,i,tabName){
  const q=[...new Set(quienes(n,tabName))];
  const yt=String(n.video||'').match(/(?:youtu\.be\/|v=|shorts\/)([\w-]{11})/);
- const puntos=tabName=='pasados'?null:pts(tabName,i);
+ const puntos=pts(tabName,i);
  const labelLista=L[tabName]||L.niveles;
  return `<div class="perfil">
   <div class="p-head">
@@ -605,7 +610,7 @@ function fichaNivel(n,i,tabName){
    ${n.desc?`<p class="p-bio">${e(n.desc)}</p>`:`<p class="p-bio">Sin descripción.</p>`}
    <div class="p-grid">
     ${tabName=='pasados'?'':`<div class="p-stat"><small>Creador</small><b>${e(n.creador||'Sin poner')}</b></div>`}
-    ${tabName=='pasados'?'':`<div class="p-stat"><small>Verificador</small><b>${e(n.verificador||'Sin poner')}</b></div>`}
+    ${tabName=='pasados'?'':`<div class="p-stat"><small>Verificador</small><b>${e(n.verificador||'Sin poner')}</b></div><div class="p-stat"><small>Puntos por verificar</small><b>${ptsVer(tabName,i)}</b></div>`}
     <div class="p-stat"><small>ID del nivel</small><b>${e(n.idgd||'Sin poner')}</b></div>
     <div class="p-stat"><small>Total de jugadores</small><b>${q.length}</b></div>
    </div>
@@ -634,7 +639,9 @@ function renderAdmin(){
   <div class="adm-fotos"><label>Miniatura<input type="file" id="img" accept="image/*"></label><label>Banner del nivel<input type="file" id="banner_lvl" accept="image/*"></label></div>
   <div class="adm-btns"><button data-do="guardar">Guardar</button><button data-do="nuevo">Limpiar</button></div></div>
  <div class="adm-sec"><h3>${L[admK]} (${D[admK].length})</h3>${items}</div>`
- +plegable('puntos','Puntos',[['niveles','Top 1 Chapel List'],['challenges','Top 1 Challenge'],['pasados','Top 1 Main Extreme'],['caida','% que baja cada puesto']].map(([f,t])=>`<label>${t}<input type="number" id="c_${f}" value="${e(cfg[f]??CFG_BASE[f])}"></label>`).join('')+'<button data-do="puntos">Guardar puntos</button>')
+ +plegable('puntos','Puestos y puntos',Object.entries(L).map(([k,t])=>{
+  const campo=(id,txt,v)=>`<label>${txt}<input type="number" min="0" step="any" id="${id}" value="${e(v)}"></label>`;
+  return `<div class="adm-sec"><h3>${t}</h3>${k=='pasados'?'':campo('c_ver_'+k,'Puntos del verificador (top 1)',topeVer(k))}${campo('c_'+k,'Puntos por completar (top 1)',tope(k))}${campo('c_caida_'+k,'% que baja cada puesto',caida(k))}</div>`}).join('')+'<button data-do="puntos">Guardar puntos</button>')
  +plegable('reglas','Reglas',`<textarea id="reglas" rows="6" style="width:100%">${e(reglas)}</textarea><button data-do="reglas">Guardar reglas</button>`)
  +plegable('miembros','Solicitudes y miembros',solic,true);
 }
@@ -649,7 +656,7 @@ const foco=document.activeElement.id;
  $('#nav').innerHTML=tabs.map(([k,t])=>`<button data-tab="${k}" class="${k==tab||(k=='niveles'&&L[tab])?'on':''}">${t}</button>`).join('')+(L[tab]?'<div style="width:100%;display:flex;gap:4px">'+Object.entries(L).map(([k,t])=>`<button data-tab="${k}" class="${k==tab?'on':''}">${t}</button>`).join('')+'</div>':'');
  $('#v').className=antes==tab+ver+'|'+verPerfil?'':'anima';antes=tab+ver+'|'+verPerfil;
  let h=msg?`<p role="status">${e(msg)}</p>`:'';
- if(D[tab]&&tab!='perfiles')h+=orden(tab).map((n,i)=>`<article class="lvl-card" data-ver="${e(n.id)}"><span class="n">${i+1}</span>${n.img?`<img class="th" alt="" src="${e(n.img)}">`:'<div class="th"></div>'}<div class="lvl-info-wrap">${n.banner?`<img class="lvl-banner-bg" alt="" src="${e(n.banner)}">`:''}<div class="lvl-info-in"><b>${e(n.nombre)}</b>${tab=='pasados'?`<small>Pasado por: ${e(quienes(n,'pasados').join(', ')||'nadie')}</small>`:`<small>de ${e(n.creador)}, verificado por ${e(n.verificador)}</small><small>${pts(tab,i)} puntos. Victors: ${e(n.victors||'ninguno')}</small>`}${/^https:\/\//.test(n.video)?`<a href="${e(n.video)}" target="_blank" rel="noopener">Ver vídeo</a>`:''}</div></div></article>`).join('')||'<p>Todavía no hay nada. Un admin puede añadirlo desde Admin.</p>';
+ if(D[tab]&&tab!='perfiles')h+=orden(tab).map((n,i)=>`<article class="lvl-card" data-ver="${e(n.id)}"><span class="n">${i+1}</span>${n.img?`<img class="th" alt="" src="${e(n.img)}">`:'<div class="th"></div>'}<div class="lvl-info-wrap">${n.banner?`<img class="lvl-banner-bg" alt="" src="${e(n.banner)}">`:''}<div class="lvl-info-in"><b>${e(n.nombre)}</b>${tab=='pasados'?`<small>${pts(tab,i)} puntos por completar. Pasado por: ${e(quienes(n,'pasados').join(', ')||'nadie')}</small>`:`<small>de ${e(n.creador)}, verificado por ${e(n.verificador)}</small><small>${pts(tab,i)} puntos por completar, ${ptsVer(tab,i)} por verificar. Victors: ${e(n.victors||'ninguno')}</small>`}${/^https:\/\//.test(n.video)?`<a href="${e(n.video)}" target="_blank" rel="noopener">Ver vídeo</a>`:''}</div></div></article>`).join('')||'<p>Todavía no hay nada. Un admin puede añadirlo desde Admin.</p>';
  const n=L[tab]&&ver&&D[tab].find(x=>x.id==ver);
  if(n){const i=orden(tab).findIndex(x=>x.id==ver);
   h=`<button data-do="volver">← Volver</button>`+fichaNivel(n,i,tab);}
@@ -755,7 +762,11 @@ document.addEventListener('click',async ev=>{const art=ev.target.closest('articl
   if(a=='rol'){const d=db.doc('admins/'+id);roles[id]?await d.delete():await d.set({rol:'mod'})}
   if(a=='aprobar')await db.doc('miembros/'+id).update({ok:true});
   if(a=='quitar')await db.doc('miembros/'+id).delete();
-  if(a=='puntos')await db.doc('config/puntos').set({niveles:+$('#c_niveles').value,challenges:+$('#c_challenges').value,pasados:+$('#c_pasados').value,caida:+$('#c_caida').value});
+  if(a=='puntos'){const c={caida:cfg.caida};
+   for(const x of document.querySelectorAll('#v input[id^=c_]')){const v=Number(x.value);
+    if(x.value===''||v<0||(x.id.startsWith('c_caida')&&v>100))throw new Error('Revisa los puntos: sin casillas vacías ni negativos, y el % entre 0 y 100.');
+    c[x.id.slice(2)]=v}
+   await db.doc('config/puntos').set(c)}
   if(a=='borrar')await db.doc(k+'/'+id).delete();
   if(a=='guardar'){const K=admK,origen=edit?D[edit.k].find(x=>x.id==edit.id):null,mismo=!!origen&&edit.k==K;
    const item={...origen,id:mismo?origen.id:'n'+Date.now()};for(const f of['nombre','creador','verificador','victors','video','idgd','desc'])item[f]=$('#f_'+f)?.value.trim()??'';
