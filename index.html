@@ -512,7 +512,13 @@ const orden=k=>[...D[k]].sort((a,b)=>a.pos-b.pos);
 const tope=k=>cfg[k]??CFG_BASE[k];                      // top 1 para quien completa
 const topeVer=k=>cfg['ver_'+k]??Math.round(tope(k)*1.25); // top 1 para el verificador
 const caida=k=>cfg['caida_'+k]??cfg.caida;                // % que baja cada puesto
-const baja=(v,k,i)=>Math.round(v*Math.pow(1-caida(k)/100,i));
+// Tramo opcional: desde el puesto X (incluido), cada puesto baja otro %. Solo se activa si hay ambos valores.
+const tramo=k=>{const d=Number(cfg['desde_'+k]),c2=cfg['caida2_'+k];return(cfg['desde_'+k]!=null&&c2!=null&&d>=1)?{desde:d,c2:Number(c2)}:null};
+const baja=(v,k,i)=>{const t=tramo(k);
+ if(!t)return Math.round(v*Math.pow(1-caida(k)/100,i));
+ const c1=1-caida(k)/100,c2=1-t.c2/100;let f=1;
+ for(let p=2;p<=i+1;p++)f*=p>t.desde?c2:c1; // el paso que llega al puesto p usa c2 si p > desde (ej. desde 50: 1→50 usa c1, 50→51… usa c2)
+ return Math.round(v*f)};
 const pts=(k,i)=>baja(tope(k),k,i);
 const ptsVer=(k,i)=>baja(topeVer(k),k,i);
 const lista=s=>String(s||'').split(',').map(x=>x.trim()).filter(Boolean);
@@ -641,7 +647,7 @@ function renderAdmin(){
  <div class="adm-sec"><h3>${L[admK]} (${D[admK].length})</h3>${items}</div>`
  +plegable('puntos','Puestos y puntos',Object.entries(L).map(([k,t])=>{
   const campo=(id,txt,v)=>`<label>${txt}<input type="number" min="0" step="any" id="${id}" value="${e(v)}"></label>`;
-  return `<div class="adm-sec"><h3>${t}</h3>${k=='pasados'?'':campo('c_ver_'+k,'Puntos del verificador (top 1)',topeVer(k))}${campo('c_'+k,'Puntos por completar (top 1)',tope(k))}${campo('c_caida_'+k,'% que baja cada puesto',caida(k))}</div>`}).join('')+'<button data-do="puntos">Guardar puntos</button>')
+  return `<div class="adm-sec"><h3>${t}</h3>${k=='pasados'?'':campo('c_ver_'+k,'Puntos del verificador (top 1)',topeVer(k))}${campo('c_'+k,'Puntos por completar (top 1)',tope(k))}${campo('c_caida_'+k,'% que baja cada puesto',caida(k))}${k=='pasados'?campo('c_desde_'+k,'Desde qué puesto baja más (vacío = no usar)',cfg['desde_'+k]??'')+campo('c_caida2_'+k,'% que baja desde ese puesto',cfg['caida2_'+k]??''):''}</div>`}).join('')+'<button data-do="puntos">Guardar puntos</button>')
  +plegable('reglas','Reglas',`<textarea id="reglas" rows="6" style="width:100%">${e(reglas)}</textarea><button data-do="reglas">Guardar reglas</button>`)
  +plegable('miembros','Solicitudes y miembros',solic,true);
 }
@@ -764,7 +770,8 @@ document.addEventListener('click',async ev=>{const art=ev.target.closest('articl
   if(a=='quitar')await db.doc('miembros/'+id).delete();
   if(a=='puntos'){const c={caida:cfg.caida};
    for(const x of document.querySelectorAll('#v input[id^=c_]')){const v=Number(x.value);
-    if(x.value===''||v<0||(x.id.startsWith('c_caida')&&v>100))throw new Error('Revisa los puntos: sin casillas vacías ni negativos, y el % entre 0 y 100.');
+    if(/^c_(desde|caida2)_/.test(x.id)&&x.value==='')continue; // tramo opcional vacío = no usar
+    if(x.value===''||v<0||(x.id.startsWith('c_caida')&&v>100)||(x.id.startsWith('c_desde_')&&v<1))throw new Error('Revisa los puntos: sin casillas vacías ni negativos, el % entre 0 y 100, y el puesto desde 1 o más.');
     c[x.id.slice(2)]=v}
    await db.doc('config/puntos').set(c)}
   if(a=='borrar')await db.doc(k+'/'+id).delete();
