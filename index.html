@@ -918,4 +918,28 @@ try{
   if(!admin&&tab=='admin')tab='niveles';render()});
 }catch(x){msg='Falta configurar Supabase: '+x.message;render()}
 </script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});</script>
+<script>
+// Apartado "Descargar acceso directo" en Mi perfil
+(()=>{
+ let aviso=null;
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();aviso=e});
+ const v=document.querySelector('#v');
+ const poner=()=>{
+  const tab=document.querySelector('nav button.on'),caja=document.getElementById('instalar');
+  if(!tab||!/mi perfil/i.test(tab.textContent)){caja?.remove();return}
+  if(caja)return;
+  const d=document.createElement('div');d.id='instalar';d.className='perfil';d.style.padding='12px';
+  d.innerHTML='<b>Instalar la app</b><button type="button" style="width:100%;margin-top:8px">Descargar acceso directo</button><small style="margin-top:8px"></small>';
+  const b=d.querySelector('button'),t=d.querySelector('small');
+  b.onclick=async e=>{e.stopPropagation();
+   if(matchMedia('(display-mode: standalone)').matches||navigator.standalone){t.textContent='Ya estás usando la app.';return}
+   if(aviso){const a=aviso;aviso=null;a.prompt();await a.userChoice;return}
+   t.textContent=/iphone|ipad|ipod/i.test(navigator.userAgent)?'En Safari toca Compartir y luego "Agregar a inicio".':'Toca el menú ⋮ del navegador y elige "Instalar aplicación" o "Agregar a pantalla principal". Si ya la instalaste, búscala entre tus apps.';
+  };
+  v.append(d);
+ };
+ new MutationObserver(poner).observe(document.body,{childList:true,subtree:true});
+ poner();
+})();
+</script>
 </body></html>
