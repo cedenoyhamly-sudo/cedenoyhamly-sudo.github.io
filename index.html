@@ -932,9 +932,11 @@ try{
   d.innerHTML='<b>Instalar la app</b><button type="button" style="width:100%;margin-top:8px">Descargar acceso directo</button><small style="margin-top:8px"></small>';
   const b=d.querySelector('button'),t=d.querySelector('small');
   b.onclick=async e=>{e.stopPropagation();
-   if(matchMedia('(display-mode: standalone)').matches||navigator.standalone){t.textContent='Ya estás usando la app.';return}
-   if(aviso){const a=aviso;aviso=null;a.prompt();await a.userChoice;return}
-   t.textContent=/iphone|ipad|ipod/i.test(navigator.userAgent)?'En Safari toca Compartir y luego "Agregar a inicio".':'Toca el menú ⋮ del navegador y elige "Instalar aplicación" o "Agregar a pantalla principal". Si ya la instalaste, búscala entre tus apps.';
+   if(/android/i.test(navigator.userAgent)){
+    const l=document.createElement('a');l.href='glass-chapel.apk';l.download='glass-chapel.apk';document.body.append(l);l.click();l.remove();
+    t.textContent='Descargando… Al terminar, abre el archivo y permite la instalación.';return}
+   if(aviso){const x=aviso;aviso=null;x.prompt();return}
+   t.textContent=/iphone|ipad|ipod/i.test(navigator.userAgent)?'En Safari toca Compartir y luego "Agregar a inicio".':'En el menú del navegador elige "Instalar aplicación".';
   };
   v.append(d);
  };
