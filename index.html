@@ -2,6 +2,11 @@
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Glass Chapel List</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+
 <meta name="claude:search" content="Ranking de niveles, challenges y jugadores de la comunidad Glass Chapel, al estilo Demon List. Perfiles, puntos y panel de administración en azul marino oscuro.">
 <style>
 /* ===== 1. COLORES: cambia aquí el tema ===== */
@@ -912,4 +917,5 @@ try{
   $('#login').textContent=u?'Salir':'Entrar / Crear cuenta';
   if(!admin&&tab=='admin')tab='niveles';render()});
 }catch(x){msg='Falta configurar Supabase: '+x.message;render()}
-</script></body></html>
+</script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});</script>
+</body></html>
