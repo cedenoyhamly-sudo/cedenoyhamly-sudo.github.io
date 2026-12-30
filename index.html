@@ -448,6 +448,9 @@ article.lvl-card {
   justify-content: flex-end;
   gap: 8px;
 }
+/* Fondo a pantalla completa en el teléfono */
+body::before{content:"";position:fixed;top:0;left:0;width:100%;height:100vh;height:100lvh;z-index:-1;pointer-events:none;background:var(--fondo-img,none) center/cover no-repeat}
+#crop-canvas{max-width:100%;max-height:50vh;width:auto;height:auto}
 </style></head><body><main>
 <header><h1>Glass Chapel List</h1><span><small id="quien">Conectando…</small> <button data-do="login" id="login">Entrar / Crear cuenta</button></span></header>
 <nav id="nav"></nav><section id="v"></section></main>
@@ -499,7 +502,7 @@ const auth={
 const $=s=>document.querySelector(s);
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const L={niveles:'Chapel List',challenges:'Challenge GCM List',pasados:'Main Extreme List'};
-let admK='niveles',rankK='chapel';const detOpen={};
+let admK='niveles',rankK='chapel',perfilK=null;const detOpen={};
 let db,assets,uid,admin=false,tab='niveles',edit=null,msg='';
 const D={pasados:[],niveles:[],challenges:[],perfiles:[]};const CFG_BASE={niveles:250,challenges:100,pasados:100,caida:7};let cfg={...CFG_BASE};
 // Tema personalizable (color de lista, borde y fondo de pantalla)
@@ -507,7 +510,7 @@ let tema={fondo:'#000000',lista:'#1c1c1c',acento:'#555555',bgImg:''};
 try{const t=JSON.parse(localStorage.getItem('gc_tema')||'null');if(t)tema={...tema,...t}}catch{}
 function aplicarTema(){
  document.body.style.backgroundColor=tema.fondo||'#000000';
- document.body.style.backgroundImage=tema.bgImg?`url("${tema.bgImg}")`:'none';
+ document.documentElement.style.setProperty('--fondo-img',tema.bgImg?`url("${tema.bgImg}")`:'none');
  document.documentElement.style.setProperty('--lista-bg',tema.lista||'#1c1c1c');
  document.documentElement.style.setProperty('--acento',tema.acento||'#555555');
 }
@@ -706,8 +709,10 @@ const foco=document.activeElement.id;
    </div>
   </div>`;
  }
- if(tab=='perfil'){const p=D.perfiles.find(x=>x.id==uid)||{},l=jugadores(),i=l.findIndex(j=>j.nom.toLowerCase()==String(p.nick||'').toLowerCase());
-  h+=uid?`${p.nick?ficha(i<0?{nom:p.nick,p:0}:l[i],i):''}<label>Foto de perfil<input type="file" id="fondo" accept="image/*"></label><label>Banner<input type="file" id="banner" accept="image/*"></label><label>Nombre de jugador<input id="nick" value="${e(p.nick)}"></label><label>Cuenta de GD (opcional)<input id="gd" value="${e(p.gd)}"></label><h3>Mis redes</h3><p><small>Contactos opcionales: solo los ven tú y los admins.</small></p><label><b class="ico" style="background:#1f8f4e">W</b> WhatsApp o teléfono<input id="wa" value="${e(contactos[uid]?.wa)}"></label><label><b class="ico" style="background:#4752c4">D</b> Discord<input id="dc" value="${e(contactos[uid]?.dc)}"></label><label><b class="ico" style="background:#1757b0">F</b> Facebook<input id="fb" value="${e(contactos[uid]?.fb)}"></label><label>Descripción<input id="bio" value="${e(p.bio)}"></label><button data-do="perfil">Guardar perfil</button>`:'<p>Entra con tu cuenta para tener perfil.</p>'}
+ if(tab=='perfil'){const p=D.perfiles.find(x=>x.id==uid)||{},yo=String(p.nick||'').trim().toLowerCase(),busco=j=>j.nom.trim().toLowerCase()==yo;
+  const k=perfilK||(!jugadores(RK.chapel).some(busco)&&jugadores(RK.main).some(busco)?'main':'chapel'),l=jugadores(RK[k]),i=l.findIndex(busco);
+  if(uid&&p.nick)h+=`<div class="adm-seg">${[['chapel','Chapel List'],['main','Main Extreme']].map(([v,t])=>`<button data-do="rank_mio" data-k="${v}" class="${k==v?'on':''}">${t}</button>`).join('')}</div>`;
+  h+=uid?`${p.nick?ficha(i<0?{nom:p.nick.trim(),p:0}:l[i],i,k):''}<label>Foto de perfil<input type="file" id="fondo" accept="image/*"></label><label>Banner<input type="file" id="banner" accept="image/*"></label><label>Nombre de jugador<input id="nick" value="${e(p.nick)}"></label><label>Cuenta de GD (opcional)<input id="gd" value="${e(p.gd)}"></label><h3>Mis redes</h3><p><small>Contactos opcionales: solo los ven tú y los admins.</small></p><label><b class="ico" style="background:#1f8f4e">W</b> WhatsApp o teléfono<input id="wa" value="${e(contactos[uid]?.wa)}"></label><label><b class="ico" style="background:#4752c4">D</b> Discord<input id="dc" value="${e(contactos[uid]?.dc)}"></label><label><b class="ico" style="background:#1757b0">F</b> Facebook<input id="fb" value="${e(contactos[uid]?.fb)}"></label><label>Descripción<input id="bio" value="${e(p.bio)}"></label><button data-do="perfil">Guardar perfil</button>`:'<p>Entra con tu cuenta para tener perfil.</p>'}
  if(tab=='admin'&&admin)h=(msg?`<p role="status">${e(msg)}</p>`:'')+renderAdmin();
  if(tab=='perfil'&&uid&&!admin&&!miembro)h='<p>Tu solicitud está pendiente. Un administrador tiene que aprobarla.</p>';
  if(tab=='reglas')h+=`<p style="white-space:pre-wrap">${e(reglas||'Todavía no hay reglas.')}</p>`;
@@ -728,6 +733,7 @@ document.addEventListener('click',async ev=>{const art=ev.target.closest('articl
  if(b.dataset.do=='volver'){ver=null;return render()}
  if(b.dataset.do=='ver_perfil'){verPerfil=b.dataset.nom;return render()}
  if(b.dataset.do=='volver_perfil'){verPerfil=null;return render()}
+ if(b.dataset.do=='rank_mio'){perfilK=b.dataset.k;return render()}
  if(b.dataset.do=='rank'){rankK=b.dataset.k;return render()}
  if(b.dataset.do=='admk'){ // conserva lo escrito y las fotos al cambiar de lista
   const antesCampos=[...document.querySelectorAll('#v input[id^=f_],#img,#banner_lvl')];
@@ -745,7 +751,7 @@ document.addEventListener('click',async ev=>{const art=ev.target.closest('articl
    tema.lista=$('#t_lista').value;
    tema.acento=$('#t_acento').value;
    const file=$('#t_bgImg').files[0];
-   if(file){tema.bgImg=(await assets.upload(file,1280,720)).id}
+   if(file){tema.bgImg=(await assets.upload(file,720,1560)).id}
    localStorage.setItem('gc_tema',JSON.stringify(tema));
    aplicarTema();
   }
@@ -861,7 +867,7 @@ const MAPA_FOTOS = {
   banner:     { w: 640, h: 200, t: 'Recortar banner de perfil' },
   img:        { w: 320, h: 200, t: 'Recortar miniatura del nivel' },
   banner_lvl: { w: 640, h: 200, t: 'Recortar banner del nivel' },
-  t_bgImg:    { w: 1280, h: 720, t: 'Recortar fondo de pantalla' }
+  t_bgImg:    { w: 720, h: 1560, t: 'Recortar fondo de pantalla' }
 };
 document.addEventListener('change', async ev => {
   const inp = ev.target;
@@ -943,5 +949,19 @@ try{
  new MutationObserver(poner).observe(document.body,{childList:true,subtree:true});
  poner();
 })();
+</script>
+<script>
+let audioUI;
+document.addEventListener('click',ev=>{
+ if(!ev.target.closest('nav button'))return;
+ try{
+  audioUI=audioUI||new (window.AudioContext||window.webkitAudioContext)();
+  audioUI.resume();
+  const o=audioUI.createOscillator(),g=audioUI.createGain(),t=audioUI.currentTime;
+  o.frequency.setValueAtTime(700,t);o.frequency.exponentialRampToValueAtTime(450,t+0.08);
+  g.gain.setValueAtTime(0.1,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.09);
+  o.connect(g).connect(audioUI.destination);o.start(t);o.stop(t+0.1);
+ }catch(e){}
+},true);
 </script>
 </body></html>
