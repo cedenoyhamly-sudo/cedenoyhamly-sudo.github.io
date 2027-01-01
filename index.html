@@ -642,7 +642,7 @@ function renderAdmin(){
  const n=edit?D[edit.k].find(x=>x.id==edit.id)||{}:{};
  const campo=([f,t])=>`<label>${t}<input id="f_${f}" value="${e(n[f])}"></label>`;
  const basicos=[['nombre','Nombre'],...(admK=='pasados'?[]:[['creador','Creador'],['verificador','Verificador']]),['victors','Victors (separados por comas)'],['video','Enlace de YouTube (https://)']];
- const solic=[...miembros].sort((a,b)=>a.ok-b.ok).map(m=>{const r=roles[m.id],toca=r!='owner'&&m.id!=uid&&(owner||!r),btn=(a,t)=>`<button data-do="${a}" data-id="${e(m.id)}">${t}</button>`;return `<article><div class="i"><b>${e(D.perfiles.find(p=>p.id==m.id)?.nick||m.nombre)}</b><small>${e(m.correo)}: ${r||(m.ban?'baneado':m.ok?'miembro':'pendiente')}</small>${[['wa','WhatsApp'],['dc','Discord'],['fb','Facebook']].map(([k,t])=>contactos[m.id]?.[k]?`<small>${t}: ${e(contactos[m.id][k])}</small>`:'').join('')}</div>${toca?(m.ok?'':btn('aprobar','Aprobar'))+(r?'':btn('ban',m.ban?'Desbanear':'Banear'))+(owner&&!m.ban?btn('rol',r?'Quitar mod':'Hacer mod'):''):''}</article>`}).join('')||'<p>No hay solicitudes.</p>';
+ const solic=[...miembros].sort((a,b)=>a.ok-b.ok).map(m=>{const r=roles[m.id],toca=r!='owner'&&m.id!=uid&&(owner||!r),btn=(a,t)=>`<button data-do="${a}" data-id="${e(m.id)}">${t}</button>`;return `<article><div class="i"><b>${e(D.perfiles.find(p=>p.id==m.id)?.nick||m.nombre)}</b><small>${e(m.correo)}: ${r||(m.ban?'baneado':m.ok?'miembro':'pendiente')}</small>${[['wa','WhatsApp'],['dc','Discord'],['fb','Facebook']].map(([k,t])=>contactos[m.id]?.[k]?`<small>${t}: ${e(contactos[m.id][k])}</small>`:'').join('')}</div>${toca?(m.ok?'':btn('aprobar','Aprobar'))+(r?'':btn('ban',m.ban?'Desbanear':'Banear'))+(owner&&!m.ban?btn('rol',r?'Quitar mod':'Hacer mod'):''):''}${owner&&!r&&m.id!=uid?btn('borrar_cuenta','Borrar cuenta'):''}</article>`}).join('')||'<p>No hay solicitudes.</p>';
  const items=orden(admK).map((x,i)=>`<article><span class="n">${i+1}</span><div class="i">${e(x.nombre)}</div><button data-do="editar" data-k="${admK}" data-id="${e(x.id)}">Editar</button><button data-do="borrar" data-k="${admK}" data-id="${e(x.id)}">Borrar</button></article>`).join('')||'<p>Esta lista está vacía.</p>';
  const plegable=(k,t,c,def)=>`<details class="adm-sec" data-det="${k}" ${dOp(k,def)}><summary>${t}</summary>${c}</details>`;
  return `<div class="adm-sec"><h3>${edit?'Editar nivel':'Añadir nivel'}</h3>
@@ -757,7 +757,7 @@ document.addEventListener('click',async ev=>{const art=ev.target.closest('articl
   const antesCampos=[...document.querySelectorAll('#v input[id^=f_],#img,#banner_lvl')];
   admK=b.dataset.k;render();antesCampos.forEach(x=>$('#'+x.id)?.replaceWith(x));return}
  const a=b.dataset.do,{k,id}=b.dataset;if(!a)return;
- if((a=='borrar'||a=='unir')&&b.textContent!='¿Seguro?'){b.textContent='¿Seguro?';return}
+ if((a=='borrar'||a=='unir'||a=='borrar_cuenta')&&b.textContent!='¿Seguro?'){b.textContent='¿Seguro?';return}
  if(a=='editar'){edit={k,id};admK=k;render();return scrollTo(0,0)}
  if(a=='nuevo'){edit=null;return render()}
  if(a=='login'){if(!db){msg='Falta configurar Supabase.';return render()}if(uid)return auth.signOut();tab='entrar';msg='';ver=null;return render()}
@@ -804,6 +804,7 @@ document.addEventListener('click',async ev=>{const art=ev.target.closest('articl
    tab='perfil';msg='';return render()}
   if(a=='ban')await db.doc('miembros/'+id).update({ban:!miembros.find(m=>m.id==id).ban});
   if(a=='rol'){const d=db.doc('admins/'+id);roles[id]?await d.delete():await d.set({rol:'mod'})}
+  if(a=='borrar_cuenta')ok(await sb.rpc('borrar_cuenta',{objetivo:id}));
   if(a=='aprobar')await db.doc('miembros/'+id).update({ok:true});
   if(a=='quitar')await db.doc('miembros/'+id).delete();
   if(a=='puntos'){const c={caida:cfg.caida};
