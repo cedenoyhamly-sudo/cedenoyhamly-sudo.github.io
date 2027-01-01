@@ -533,9 +533,11 @@ const lista=s=>String(s||'').split(',').map(x=>x.trim()).filter(Boolean);
 // En Main Extreme (pasados) no hay verificador
 const quienes=(n,k)=>k=='pasados'?lista(n.victors):[n.verificador,...lista(n.victors)].map(x=>String(x||'').trim()).filter(Boolean);
 const RK={chapel:['niveles','challenges'],main:['pasados']};
+// Compara nombres sin importar mayúsculas, tildes, espacios, símbolos ni emojis
+const clave=x=>{const t=String(x??'').normalize('NFKD').toLowerCase();return t.replace(/[^\p{L}\p{N}]/gu,'')||t.trim()};
 function jugadores(keys=RK.chapel){const m={};for(const k of keys)orden(k).forEach((n,i)=>{
- const hechos=new Map(quienes(n,k).map(x=>[x.toLowerCase(),x]));
- hechos.forEach((nom,key)=>{m[key]??={nom,p:0,h:[]};m[key].p+=k!='pasados'&&key==String(n.verificador||'').trim().toLowerCase()?ptsVer(k,i):pts(k,i);m[key].h.push(n.nombre)})});
+ const hechos=new Map(quienes(n,k).map(x=>[clave(x),x]));
+ hechos.forEach((nom,key)=>{m[key]??={nom,p:0,h:[]};m[key].p+=k!='pasados'&&key==clave(n.verificador)?ptsVer(k,i):pts(k,i);m[key].h.push(n.nombre)})});
  return Object.values(m).sort((a,b)=>b.p-a.p)}
 // ===== 7. LO QUE SE VE EN CADA PESTAÑA =====
 // Tarjeta de perfil moderna en estética negra
@@ -549,10 +551,10 @@ function rolJugador(nick, perfilId){
  return null;
 }
 function ficha(j,i,rk='chapel'){
- const q=j.nom.toLowerCase(),p=D.perfiles.find(x=>String(x.nick||'').toLowerCase()==q)||{};
- const hechos=orden('niveles').filter(n=>[n.verificador,...lista(n.victors)].some(x=>String(x||'').trim().toLowerCase()==q)).map(n=>n.nombre);
- const ch=orden('challenges').filter(n=>[n.verificador,...lista(n.victors)].some(x=>String(x||'').trim().toLowerCase()==q)).map(n=>n.nombre);
- const mn=orden('pasados').filter(n=>quienes(n,'pasados').some(x=>x.toLowerCase()==q)).map(n=>n.nombre),esMain=rk=='main';
+ const q=clave(j.nom),p=D.perfiles.find(x=>clave(x.nick)==q)||{};
+ const hechos=orden('niveles').filter(n=>[n.verificador,...lista(n.victors)].some(x=>clave(x)==q)).map(n=>n.nombre);
+ const ch=orden('challenges').filter(n=>[n.verificador,...lista(n.victors)].some(x=>clave(x)==q)).map(n=>n.nombre);
+ const mn=orden('pasados').filter(n=>quienes(n,'pasados').some(x=>clave(x)==q)).map(n=>n.nombre),esMain=rk=='main';
  const banner=p.banner||'';
  const avatar=p.fondo||'';
  const inicial=e((j.nom||'?').trim().charAt(0).toUpperCase()||'?');
@@ -676,15 +678,15 @@ const foco=document.activeElement.id;
   h=`<button data-do="volver">← Volver</button>`+fichaNivel(n,i,tab);}
  if(tab=='jugadores'&&uid){
   const chapel=jugadores(RK.chapel),main=jugadores(RK.main),ranking=rankK=='main'?main:chapel;
-  const puesto=new Map(ranking.map((j,i)=>[j.nom.toLowerCase(),i]));
+  const puesto=new Map(ranking.map((j,i)=>[clave(j.nom),i]));
   const mapa=new Map();
-  for(const j of [...ranking,...chapel,...main]){const k=j.nom.toLowerCase();if(!mapa.has(k))mapa.set(k,puesto.has(k)?j:{nom:j.nom,p:0,h:[]})}
-  for(const p of D.perfiles){const nom=String(p.nick||'').trim();if(nom&&!mapa.has(nom.toLowerCase()))mapa.set(nom.toLowerCase(),{nom,p:0,h:[]})}
-  const datos=x=>{const p=D.perfiles.find(pr=>String(pr.nick||'').toLowerCase()==x.nom.toLowerCase())||{};return{p,r:rolJugador(x.nom,p.id)}};
-  const tarjeta=x=>{const{p,r}=datos(x),i=puesto.get(x.nom.toLowerCase());
+  for(const j of [...ranking,...chapel,...main]){const k=clave(j.nom);if(!mapa.has(k))mapa.set(k,puesto.has(k)?j:{nom:j.nom,p:0,h:[]})}
+  for(const p of D.perfiles){const nom=String(p.nick||'').trim();if(nom&&!mapa.has(clave(nom)))mapa.set(clave(nom),{nom,p:0,h:[]})}
+  const datos=x=>{const p=D.perfiles.find(pr=>clave(pr.nick)==clave(x.nom))||{};return{p,r:rolJugador(x.nom,p.id)}};
+  const tarjeta=x=>{const{p,r}=datos(x),i=puesto.get(clave(x.nom));
    return `<article class="p-dir-card"><div class="p-dir-left">${p.fondo?`<img class="p-dir-av" alt="" src="${e(p.fondo)}">`:`<span class="p-dir-av p-dir-av-ph">${e(x.nom.charAt(0).toUpperCase())}</span>`}<div class="p-dir-meta"><b>${e(x.nom)}</b><div class="p-dir-sub"><small>${i!=null?`#${i+1} · `:''}${x.p} pts</small>${r?`<span class="p-role ${r.clase}">${r.texto}</span>`:''}</div></div></div><button data-do="ver_perfil" data-nom="${e(x.nom)}">Ver perfil</button></article>`};
   if(verPerfil){
-   const k=String(verPerfil).toLowerCase(),sel=mapa.get(k);
+   const k=clave(verPerfil),sel=mapa.get(k);
    h=`<button data-do="volver_perfil">← Volver a jugadores</button>`+(sel?ficha(sel,puesto.get(k)??-1,rankK):'<p>No se encontró ese perfil.</p>');
   }else{
    const q=busca.trim().toLowerCase();
@@ -709,7 +711,7 @@ const foco=document.activeElement.id;
    </div>
   </div>`;
  }
- if(tab=='perfil'){const p=D.perfiles.find(x=>x.id==uid)||{},yo=String(p.nick||'').trim().toLowerCase(),busco=j=>j.nom.trim().toLowerCase()==yo;
+ if(tab=='perfil'){const p=D.perfiles.find(x=>x.id==uid)||{},yo=clave(p.nick),busco=j=>clave(j.nom)==yo;
   const k=perfilK||(!jugadores(RK.chapel).some(busco)&&jugadores(RK.main).some(busco)?'main':'chapel'),l=jugadores(RK[k]),i=l.findIndex(busco);
   if(uid&&p.nick)h+=`<div class="adm-seg">${[['chapel','Chapel List'],['main','Main Extreme']].map(([v,t])=>`<button data-do="rank_mio" data-k="${v}" class="${k==v?'on':''}">${t}</button>`).join('')}</div>`;
   h+=uid?`${p.nick?ficha(i<0?{nom:p.nick.trim(),p:0}:l[i],i,k):''}<label>Foto de perfil<input type="file" id="fondo" accept="image/*"></label><label>Banner<input type="file" id="banner" accept="image/*"></label><label>Nombre de jugador<input id="nick" value="${e(p.nick)}"></label><label>Cuenta de GD (opcional)<input id="gd" value="${e(p.gd)}"></label><h3>Mis redes</h3><p><small>Contactos opcionales: solo los ven tú y los admins.</small></p><label><b class="ico" style="background:#1f8f4e">W</b> WhatsApp o teléfono<input id="wa" value="${e(contactos[uid]?.wa)}"></label><label><b class="ico" style="background:#4752c4">D</b> Discord<input id="dc" value="${e(contactos[uid]?.dc)}"></label><label><b class="ico" style="background:#1757b0">F</b> Facebook<input id="fb" value="${e(contactos[uid]?.fb)}"></label><label>Descripción<input id="bio" value="${e(p.bio)}"></label><button data-do="perfil">Guardar perfil</button>`:'<p>Entra con tu cuenta para tener perfil.</p>'}
