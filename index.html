@@ -713,13 +713,13 @@ const foco=document.activeElement.id;
  if(tab=='perfil'){const p=D.perfiles.find(x=>x.id==uid)||{},yo=clave(p.nick),busco=j=>clave(j.nom)==yo;
   const k=perfilK||(!jugadores(RK.chapel).some(busco)&&jugadores(RK.main).some(busco)?'main':'chapel'),l=jugadores(RK[k]),i=l.findIndex(busco);
   if(uid&&p.nick)h+=`<div class="adm-seg">${[['chapel','Chapel List'],['main','Main Extreme']].map(([v,t])=>`<button data-do="rank_mio" data-k="${v}" class="${k==v?'on':''}">${t}</button>`).join('')}</div>`;
-  h+=uid?`${p.nick?ficha(i<0?{nom:p.nick.trim(),p:0}:l[i],i,k):''}<label>Foto de perfil<input type="file" id="fondo" accept="image/*"></label><label>Banner<input type="file" id="banner" accept="image/*"></label><label>Nombre de jugador<input id="nick" value="${e(p.nick)}"></label><label>Cuenta de GD (opcional)<input id="gd" value="${e(p.gd)}"></label><h3>Mis redes</h3><p><small>Contactos opcionales: solo los ven tú y los admins.</small></p><label><b class="ico" style="background:#1f8f4e">W</b> WhatsApp o teléfono<input id="wa" value="${e(contactos[uid]?.wa)}"></label><label><b class="ico" style="background:#4752c4">D</b> Discord<input id="dc" value="${e(contactos[uid]?.dc)}"></label><label><b class="ico" style="background:#1757b0">F</b> Facebook<input id="fb" value="${e(contactos[uid]?.fb)}"></label><label>Descripción<input id="bio" value="${e(p.bio)}"></label><button data-do="perfil">Guardar perfil</button>`:'<p>Entra con tu cuenta para tener perfil.</p>'}
+  h+=uid?`${p.nick?ficha(i<0?{nom:p.nick.trim(),p:0}:l[i],i,k):''}<label>Foto de perfil<input type="file" id="fondo" accept="image/*"></label><label>Banner<input type="file" id="banner" accept="image/*"></label><label>Nombre de jugador<input id="nick" value="${e(p.nick)}"></label><label>Cuenta de GD (opcional)<input id="gd" value="${e(p.gd)}"></label><h3>Mis redes</h3><p><small>Contactos opcionales: solo los ven tú y los admins.</small></p><label><b class="ico" style="background:#1f8f4e">W</b> WhatsApp o teléfono<input id="wa" value="${e(contactos[uid]?.wa)}"></label><label><b class="ico" style="background:#4752c4">D</b> Discord<input id="dc" value="${e(contactos[uid]?.dc)}"></label><label><b class="ico" style="background:#1757b0">F</b> Facebook<input id="fb" value="${e(contactos[uid]?.fb)}"></label><label>Descripción<input id="bio" value="${e(p.bio)}"></label><button data-do="perfil">Guardar perfil</button> <button data-clave="cambiar">Cambiar contraseña</button>`:'<p>Entra con tu cuenta para tener perfil.</p>'}
  if(tab=='admin'&&admin)h=(msg?`<p role="status">${e(msg)}</p>`:'')+renderAdmin();
  if(tab=='perfil'&&uid&&!admin&&!miembro)h='<p>Tu solicitud está pendiente. Un administrador tiene que aprobarla.</p>';
  if(tab=='reglas')h+=`<p style="white-space:pre-wrap">${e(reglas||'Todavía no hay reglas.')}</p>`;
  if(['niveles','challenges','pasados'].includes(tab))h=`<input id="busca" placeholder="Buscar nivel o jugador" value="${e(busca)}">`+h;
  if(n)h=h.replace(/^<input id="busca"[^>]*>/,'');
- if(tab=='entrar')h=(msg?`<p role="status">${e(msg)}</p>`:'')+`<h2>Entrar o crear cuenta</h2><label>Nombre (solo para crear cuenta)<input id="c_nombre" value="${e(F.n)}"></label><label>Correo<input id="c_correo" type="email" value="${e(F.c)}"></label><label>Contraseña (mínimo 6)<input id="c_clave" type="password"></label><button data-do="iniciar">Entrar</button> <button data-do="crear">Crear cuenta</button>`;
+ if(tab=='entrar')h=(msg?`<p role="status">${e(msg)}</p>`:'')+`<h2>Entrar o crear cuenta</h2><label>Nombre (solo para crear cuenta)<input id="c_nombre" value="${e(F.n)}"></label><label>Correo<input id="c_correo" type="email" value="${e(F.c)}"></label><label>Contraseña (mínimo 6)<input id="c_clave" type="password"></label><button data-do="iniciar">Entrar</button> <button data-do="crear">Crear cuenta</button><p><button data-clave="olvido">Olvidé mi contraseña</button></p>`;
  $('#v').innerHTML=h;if(tab!='jugadores')filtrar();if(foco=='busca'){const x=$('#busca');x?.focus();x?.setSelectionRange(x.value.length,x.value.length)}}
 const F={};
 const cargadas=new Set();
@@ -990,5 +990,44 @@ document.addEventListener('click',ev=>{
   o.connect(g).connect(audioUI.destination);o.start(t);o.stop(t+0.1);
  }catch(e){}
 },true);
+</script>
+<script>
+// ===== CAMBIAR / RECUPERAR CONTRASEÑA CON CÓDIGO =====
+(()=>{
+const d=document.createElement('dialog');
+d.style.cssText='width:min(92vw,380px);max-height:90vh;background:#111;color:#fff;border:1px solid #555;border-radius:20px;padding:18px';
+d.innerHTML=`<h3 id="k_titulo"></h3><label>Correo<input id="k_correo" type="email" autocomplete="email"></label>
+<button id="k_enviar">Enviar código</button>
+<div id="k_paso2" hidden><label>Código del correo<input id="k_codigo" inputmode="numeric" autocomplete="one-time-code"></label>
+<label>Nueva contraseña<input id="k_nueva" type="password" autocomplete="new-password"></label>
+<label>Repite la contraseña<input id="k_otra" type="password" autocomplete="new-password"></label>
+<button id="k_guardar">Cambiar contraseña</button></div>
+<p id="k_msg" role="status"></p><button id="k_cerrar">Cerrar</button>`;
+document.body.appendChild(d);
+const q=id=>d.querySelector('#'+id),aviso=t=>q('k_msg').textContent=t;
+let verificado=false;
+document.addEventListener('click',async ev=>{
+ const b=ev.target.closest('[data-clave]');if(!b)return;
+ const yo=b.dataset.clave=='cambiar'?(await sb.auth.getSession()).data.session?.user.email:'';
+ verificado=false;d.querySelectorAll('input').forEach(x=>x.value='');aviso('');q('k_paso2').hidden=true;
+ q('k_titulo').textContent=yo?'Cambiar contraseña':'Recuperar contraseña';
+ q('k_correo').value=yo||document.getElementById('c_correo')?.value||'';q('k_correo').readOnly=!!yo;
+ d.showModal()});
+const accion=async(b,f)=>{b.disabled=true;aviso('Un momento…');try{await f()}catch(x){aviso('No se pudo: '+x.message)}b.disabled=false};
+q('k_cerrar').onclick=()=>d.close();
+q('k_enviar').onclick=ev=>accion(ev.target,async()=>{
+ const email=q('k_correo').value.trim();if(!email)throw new Error('Escribe tu correo.');
+ const r=await sb.auth.resetPasswordForEmail(email);if(r.error)throw r.error;
+ verificado=false;q('k_paso2').hidden=false;aviso('Si el correo tiene cuenta, te llegará un código. Revisa también el spam.')});
+q('k_guardar').onclick=ev=>accion(ev.target,async()=>{
+ const password=q('k_nueva').value;
+ if(password.length<6)throw new Error('La contraseña necesita 6 caracteres o más.');
+ if(password!==q('k_otra').value)throw new Error('Las contraseñas no coinciden.');
+ if(!verificado){const token=q('k_codigo').value.trim();if(!token)throw new Error('Escribe el código.');
+  const r=await sb.auth.verifyOtp({email:q('k_correo').value.trim(),token,type:'recovery'});
+  if(r.error)throw new Error('Código incorrecto o vencido.');verificado=true}
+ const r=await sb.auth.updateUser({password});if(r.error)throw r.error;
+ q('k_paso2').hidden=true;aviso('Contraseña cambiada.')});
+})();
 </script>
 </body></html>
