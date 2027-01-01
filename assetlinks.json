@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.cedenoyhamly_sudo.twa",
+        "sha256_cert_fingerprints": ["1D:34:60:B1:ED:91:BC:87:64:FE:6D:33:E3:24:A2:89:31:C1:83:A4:59:ED:1A:60:9A:C3:89:8C:39:C6:2D:C1"]
+      }
+    }]
