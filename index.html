@@ -542,13 +542,10 @@ function jugadores(keys=RK.chapel){const m={};for(const k of keys)orden(k).forEa
 // ===== 7. LO QUE SE VE EN CADA PESTAÑA =====
 // Tarjeta de perfil moderna en estética negra
 function rolJugador(nick, perfilId){
- const q=String(nick||'').trim().toLowerCase();
- const m=miembros.find(x=>x.id==perfilId||(q&&String(x.nombre||'').trim().toLowerCase()==q));
- const r=roles[perfilId]||(m?roles[m.id]:null);
+ const r=roles[perfilId];
  if(r=='owner')return {texto:'Owner',clase:'p-role-owner'};
  if(r=='mod')return {texto:'Moderador',clase:'p-role-admin'};
- if(r)return {texto:'Administrador',clase:'p-role-admin'};
- return null;
+ return r?{texto:'Administrador',clase:'p-role-admin'}:null;
 }
 function ficha(j,i,rk='chapel'){
  const q=clave(j.nom),p=D.perfiles.find(x=>clave(x.nick)==q)||{};
@@ -645,7 +642,7 @@ function renderAdmin(){
  const n=edit?D[edit.k].find(x=>x.id==edit.id)||{}:{};
  const campo=([f,t])=>`<label>${t}<input id="f_${f}" value="${e(n[f])}"></label>`;
  const basicos=[['nombre','Nombre'],...(admK=='pasados'?[]:[['creador','Creador'],['verificador','Verificador']]),['victors','Victors (separados por comas)'],['video','Enlace de YouTube (https://)']];
- const solic=[...miembros].sort((a,b)=>a.ok-b.ok).map(m=>{const r=roles[m.id],toca=r!='owner'&&m.id!=uid&&(owner||!r),btn=(a,t)=>`<button data-do="${a}" data-id="${e(m.id)}">${t}</button>`;return `<article><div class="i"><b>${e(m.nombre)}</b><small>${e(m.correo)}: ${r||(m.ban?'baneado':m.ok?'miembro':'pendiente')}</small>${[['wa','WhatsApp'],['dc','Discord'],['fb','Facebook']].map(([k,t])=>contactos[m.id]?.[k]?`<small>${t}: ${e(contactos[m.id][k])}</small>`:'').join('')}</div>${toca?(m.ok?'':btn('aprobar','Aprobar'))+(r?'':btn('ban',m.ban?'Desbanear':'Banear'))+(owner&&!m.ban?btn('rol',r?'Quitar mod':'Hacer mod'):''):''}</article>`}).join('')||'<p>No hay solicitudes.</p>';
+ const solic=[...miembros].sort((a,b)=>a.ok-b.ok).map(m=>{const r=roles[m.id],toca=r!='owner'&&m.id!=uid&&(owner||!r),btn=(a,t)=>`<button data-do="${a}" data-id="${e(m.id)}">${t}</button>`;return `<article><div class="i"><b>${e(D.perfiles.find(p=>p.id==m.id)?.nick||m.nombre)}</b><small>${e(m.correo)}: ${r||(m.ban?'baneado':m.ok?'miembro':'pendiente')}</small>${[['wa','WhatsApp'],['dc','Discord'],['fb','Facebook']].map(([k,t])=>contactos[m.id]?.[k]?`<small>${t}: ${e(contactos[m.id][k])}</small>`:'').join('')}</div>${toca?(m.ok?'':btn('aprobar','Aprobar'))+(r?'':btn('ban',m.ban?'Desbanear':'Banear'))+(owner&&!m.ban?btn('rol',r?'Quitar mod':'Hacer mod'):''):''}</article>`}).join('')||'<p>No hay solicitudes.</p>';
  const items=orden(admK).map((x,i)=>`<article><span class="n">${i+1}</span><div class="i">${e(x.nombre)}</div><button data-do="editar" data-k="${admK}" data-id="${e(x.id)}">Editar</button><button data-do="borrar" data-k="${admK}" data-id="${e(x.id)}">Borrar</button></article>`).join('')||'<p>Esta lista está vacía.</p>';
  const plegable=(k,t,c,def)=>`<details class="adm-sec" data-det="${k}" ${dOp(k,def)}><summary>${t}</summary>${c}</details>`;
  return `<div class="adm-sec"><h3>${edit?'Editar nivel':'Añadir nivel'}</h3>
@@ -659,11 +656,13 @@ function renderAdmin(){
   const campo=(id,txt,v)=>`<label>${txt}<input type="number" min="0" step="any" id="${id}" value="${e(v)}"></label>`;
   return `<div class="adm-sec"><h3>${t}</h3>${k=='pasados'?'':campo('c_ver_'+k,'Puntos del verificador (top 1)',topeVer(k))}${campo('c_'+k,'Puntos por completar (top 1)',tope(k))}${campo('c_caida_'+k,'% que baja cada puesto',caida(k))}${k=='pasados'?campo('c_desde_'+k,'Desde qué puesto baja más (vacío = no usar)',cfg['desde_'+k]??'')+campo('c_caida2_'+k,'% que baja desde ese puesto',cfg['caida2_'+k]??''):''}</div>`}).join('')+'<button data-do="puntos">Guardar puntos</button>')
  +plegable('reglas','Reglas',`<textarea id="reglas" rows="6" style="width:100%">${e(reglas)}</textarea><button data-do="reglas">Guardar reglas</button>`)
+ +plegable('unir','Unir nombres','<p><small>Cambia un nombre por otro en todas las listas. No se puede deshacer.</small></p><label>Nombre que quieres quitar<input id="u_de"></label><label>Nombre que se queda<input id="u_a"></label><button data-do="unir">Unir</button>')
  +plegable('miembros','Solicitudes y miembros',solic,true);
 }
 document.addEventListener('toggle',ev=>{if(ev.target.dataset?.det)detOpen[ev.target.dataset.det]=ev.target.open},true);
 function render(){
 const foco=document.activeElement.id;
+ const miNick=uid&&D.perfiles.find(x=>x.id==uid)?.nick;if(miNick)$('#quien').textContent=miNick+(owner?' (owner)':admin?' (mod)':'');
  // Si no tiene cuenta (uid), solo puede ver las Listas
  if(!uid && !L[tab] && tab!='entrar'){tab='niveles';ver=null;verPerfil=null;}
  const tabs=[['niveles','Listas']];
@@ -735,6 +734,16 @@ document.addEventListener('input',ev=>{if(ev.target.id=='busca'){busca=ev.target
 async function colocar(k,item,pos){const l=orden(k).filter(x=>x.id!=item.id);l.splice(Math.max(0,Math.min(l.length,pos-1)),0,item);
  const filas=l.flatMap((x,i)=>{if(x!==item&&x.pos==i+1)return[];const{id,...d}=x;return[{id,data:{...d,pos:i+1}}]});
  ok(await sb.from(k).upsert(filas))}
+// Cambia un nombre en creador, verificador y victors de todas las listas
+const enListas=nom=>['niveles','challenges','pasados'].some(k=>D[k].some(n=>[n.creador,n.verificador,...lista(n.victors)].some(x=>x&&clave(x)==clave(nom))));
+async function renombrar(de,a){const viejo=clave(de);let total=0;
+ for(const k of['niveles','challenges','pasados']){const filas=D[k].flatMap(x=>{const{id,...d}=x;let cambio=false;
+   const sw=v=>clave(v)==viejo?(cambio=true,a):v;
+   for(const f of['creador','verificador'])if(d[f])d[f]=sw(d[f]);
+   const v=new Map(lista(d.victors).map(sw).map(y=>[clave(y),y]));if(cambio&&d.victors)d.victors=[...v.values()].join(', ');
+   return cambio?[{id,data:d}]:[]});
+  if(filas.length){ok(await sb.from(k).upsert(filas));total+=filas.length}}
+ return total}
 // ===== 9. BOTONES (guardar, editar, borrar) =====
 document.addEventListener('click',async ev=>{const art=ev.target.closest('article[data-ver]');if(art&&!ev.target.closest('a,button')){ver=art.dataset.ver;render();return scrollTo(0,0)}
  const b=ev.target.closest('button');if(!b)return;
@@ -748,12 +757,12 @@ document.addEventListener('click',async ev=>{const art=ev.target.closest('articl
   const antesCampos=[...document.querySelectorAll('#v input[id^=f_],#img,#banner_lvl')];
   admK=b.dataset.k;render();antesCampos.forEach(x=>$('#'+x.id)?.replaceWith(x));return}
  const a=b.dataset.do,{k,id}=b.dataset;if(!a)return;
- if(a=='borrar'&&b.textContent!='¿Seguro?'){b.textContent='¿Seguro?';return}
+ if((a=='borrar'||a=='unir')&&b.textContent!='¿Seguro?'){b.textContent='¿Seguro?';return}
  if(a=='editar'){edit={k,id};admK=k;render();return scrollTo(0,0)}
  if(a=='nuevo'){edit=null;return render()}
  if(a=='login'){if(!db){msg='Falta configurar Supabase.';return render()}if(uid)return auth.signOut();tab='entrar';msg='';ver=null;return render()}
  if(!db){msg='Sin conexión con la base de datos.';return render()}
- b.disabled=true;
+ b.disabled=true;let aviso='';
  try{
   if(a=='tema_guardar'){
    tema.fondo=$('#t_fondo').value;
@@ -772,9 +781,18 @@ document.addEventListener('click',async ev=>{const art=ev.target.closest('articl
   if(a=='perfil'){const old=D.perfiles.find(x=>x.id==uid)||{},d={};
    for(const f of['nick','bio','gd'])d[f]=$('#'+f).value.trim();
    const c={};for(const f of['wa','dc','fb'])c[f]=$('#'+f).value.trim();if(!d.nick)throw new Error('Falta el nombre.');
+   if(D.perfiles.some(x=>x.id!=uid&&x.nick&&clave(x.nick)==clave(d.nick)))throw new Error('Ese nombre ya lo usa otra cuenta.');
    for(const[f,w,h]of[['fondo',640,400],['banner',640,200]]){const file=$('#'+f).files[0];d[f]=file?(await assets.upload(file,w,h)).id:old[f]||''}
    await db.doc('perfiles/'+uid).set(d);
-   await db.doc('contactos/'+uid).set(c)}
+   await db.doc('contactos/'+uid).set(c);
+   const antesNick=String(old.nick||'').trim();
+   if(antesNick&&antesNick!=d.nick&&enListas(antesNick)){
+    if(!admin)aviso=' Pide a un admin que cambie tu nombre en las listas (Admin → Unir nombres).';
+    else if(clave(antesNick)!=clave(d.nick)&&enListas(d.nick))aviso=' Los dos nombres ya están en las listas: júntalos desde Admin → Unir nombres.';
+    else await renombrar(antesNick,d.nick)}}
+  if(a=='unir'){const de=$('#u_de').value.trim(),hacia=$('#u_a').value.trim();
+   if(!de||!hacia)throw new Error('Escribe los dos nombres.');
+   if(!await renombrar(de,hacia))throw new Error('No encontré ese nombre en las listas.')}
   if(a=='reglas')await db.doc('config/reglas').set({texto:$('#reglas').value.trim()});
   if(a=='iniciar'||a=='crear'){const email=$('#c_correo').value.trim(),password=$('#c_clave').value,full_name=$('#c_nombre').value.trim();
    F.n=full_name;F.c=email;
@@ -806,7 +824,7 @@ document.addEventListener('click',async ev=>{const art=ev.target.closest('articl
    if(origen&&!mismo)await db.doc(edit.k+'/'+edit.id).delete(); // mover de lista sin duplicar
    edit=null}
   await refrescar();
-  msg='Guardado.'}catch(x){msg='No se pudo: '+x.message}
+  msg='Guardado.'+aviso}catch(x){msg='No se pudo: '+x.message}
  b.disabled=false;render()});
 render();
 // ===== 10. SESIÓN Y BASE DE DATOS (SUPABASE) =====
