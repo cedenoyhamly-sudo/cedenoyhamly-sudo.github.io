@@ -453,6 +453,59 @@ body::before{content:"";position:fixed;top:0;left:0;width:100%;height:100vh;heig
 #crop-canvas{max-width:100%;max-height:50vh;width:auto;height:auto}
 details[data-det="miembros"] article{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 details[data-det="miembros"] article .i{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
+/* ===== 8. BARRA DE COMANDOS DE ZUMI MEJORADA ===== */
+.z-barra {
+  background: #182229;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 8px 10px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: none;
+}
+.z-barra-lbl {
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #8696a0;
+  padding: 0 2px;
+}
+.z-barra-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.z-cmd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #222e35;
+  color: #e9edef;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.z-cmd:active {
+  transform: scale(0.96);
+}
+.z-cmd-warn {
+  background: rgba(240, 180, 41, 0.12);
+  border-color: rgba(240, 180, 41, 0.35);
+  color: #fbd38d;
+}
+.z-cmd-list {
+  grid-column: span 2;
+  background: rgba(58, 140, 255, 0.14);
+  border-color: rgba(58, 140, 255, 0.4);
+  color: #bfe0ff;
+}
 </style></head><body><main>
 <header><h1>Glass Chapel List</h1><span><small id="quien">Conectando…</small> <button data-do="login" id="login">Entrar / Crear cuenta</button></span></header>
 <nav id="nav"></nav><section id="v"></section></main>
@@ -796,16 +849,20 @@ const charla=[{bot:true,t:'¡Hola! Soy Zumi. Pregúntame por un nivel, un jugado
 const palabras=t=>' '+String(t).split(/[^\p{L}\p{N}]+/u).map(clave).filter(Boolean).join(' ')+' ';
 const menciona=(t,n)=>!!clave(n)&&palabras(t).includes(palabras(n));
 function responder(q){const c=clave(q),todos=Object.keys(L).flatMap(k=>orden(k).map((n,i)=>({k,n,i})));
+ if(/(postular|enviar|subir|mandar).*(nivel|record|récord|victor)/.test(q.toLowerCase())||/^(postular|borrador)/.test(c))
+  return 'Para postular un nivel o récord, mándale a un admin estos datos:\n• Nombre del nivel:\n• Lista (Chapel / Challenge GCM / Main Extreme):\n• Tu nombre o victor:\n• Video (https://...):\n• ID del nivel (opcional):';
  const niv=todos.filter(x=>menciona(q,x.n.nombre)).sort((a,b)=>clave(b.n.nombre).length-clave(a.n.nombre).length)[0];
- if(niv){const{k,n,i}=niv;return `${n.nombre} es el #${i+1} de ${L[k]}. Vale ${pts(k,i)} puntos.${k=='pasados'?'':` Creador: ${n.creador||'sin poner'}. Verificador: ${n.verificador||'sin poner'}.`} Victors: ${n.victors||'ninguno'}.`}
- const j=[...jugadores(RK.chapel).map(x=>[x,'Chapel y Challenge']),...jugadores(RK.main).map(x=>[x,'Main'])].filter(([x])=>c.includes(clave(x.nom)));
- if(j.length)return j.map(([x,l])=>`${x.nom} tiene ${x.p} puntos en ${l}. Niveles: ${x.h.join(', ')}.`).join('\n');
- if(c.includes('top'))return Object.keys(L).map(k=>`${L[k]}: ${orden(k).slice(0,5).map((n,i)=>(i+1)+'. '+n.nombre).join(', ')||'vacía'}`).join('\n');
- const pal=q.split(/\s+/).map(clave).filter(w=>w.length>3&&!['regla','reglas','puedo','como','para','sobre'].includes(w));
- const hay=String(reglas||'').split('\n').filter(l=>pal.some(w=>clave(l).includes(w)));
- if(hay.length)return 'En las reglas dice:\n'+hay.slice(0,6).join('\n');
+ if(niv){const{k,n,i}=niv;return `${n.nombre} es el #${i+1} de ${L[k]}. Vale ${pts(k,i)} puntos.${k=='pasados'?'':` Creador: ${n.creador||'sin poner'}. Verificador: ${n.verificador||'sin poner'}. (${ptsVer(k,i)} pts por verificar).`} Victors: ${n.victors||'ninguno'}.`}
+ const j=[...jugadores(RK.chapel).map(x=>[x,'Chapel y Challenge']),...jugadores(RK.main).map(x=>[x,'Main'])].filter(([x])=>menciona(q,x.nom));
+ if(j.length)return j.map(([x,l])=>`${x.nom} tiene ${x.p} puntos en ${l}. Hardest: ${x.h[0]||'ninguno'}. Niveles (${x.h.length}): ${x.h.join(', ')}.`).join('\n');
+ if(c.includes('top')||c.includes('ranking'))return Object.keys(L).map(k=>`${L[k]}: ${orden(k).slice(0,5).map((n,i)=>(i+1)+'. '+n.nombre+' ('+pts(k,i)+' pts)').join(', ')||'vacía'}`).join('\n');
+ if(c.includes('ayuda')||c.includes('quehaces')||c.includes('puedeshacer'))
+  return 'Puedo buscar niveles, jugadores, el top 5, darte puntos por puesto, buscar en las reglas o darte una plantilla para postular un nivel/récord.';
+ const pal=q.split(/\s+/).map(clave).filter(w=>w.length>3&&!['regla','reglas','puedo','como','para','sobre','esta','estas','este','estos','donde','cuando','cuanto'].includes(w));
+ if(pal.length){const scored=String(reglas||'').split('\n').map(l=>({l,s:pal.filter(w=>clave(l).includes(w)).length})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s);
+  if(scored.length)return 'En las reglas dice:\n'+scored.slice(0,6).map(x=>x.l).join('\n');}
  if(c.includes('regla'))return 'Las reglas completas están en la pestaña Reglas.';
- return 'No encontré eso. Prueba con el nombre de un nivel o jugador, "top" o una palabra de las reglas.'}
+ return 'No encontré eso. Prueba preguntando por un nivel, un jugador, "top", "ayuda", "postular" o una palabra clave de las reglas.'}
 const globo=(m,extra='')=>`<div style="margin:8px 0;text-align:${m.bot?'left':'right'}"><span style="display:inline-block;max-width:85%;text-align:left;padding:8px 12px;border-radius:12px;background:${m.bot?'#222':'#0d4373'};color:#fff;white-space:pre-wrap">${e(m.t)}${(m.fotos||[]).map(u=>`<img src="${e(u)}" alt="" style="display:block;max-width:100%;margin-top:6px;border-radius:8px">`).join('')}</span>${extra}</div>`;
 // ===== SALUDO =====
 let saludo='';
@@ -873,13 +930,15 @@ let zPend=null;
 const VERSION='1.2.5';
 async function pensar(t,k){if(/versi[oó]n/i.test(t))return 'Mi versión actual es la '+VERSION+'.';
  if(/^no[.!]?$/i.test(t))return 'Vale, no cambié nada.';
+ const ch=charlar(t);if(ch)return ch;
  let fallo='';
- if(admin&&uid)try{const datos=Object.keys(L).map(x=>L[x]+':\n'+orden(x).map((n,i)=>`${i+1}. ${n.nombre} | creador ${n.creador||'-'} | verificador ${n.verificador||'-'} | victors ${n.victors||'-'} | ${pts(x,i)} pts`).join('\n')).join('\n');
-  const{data,error}=await sb.functions.invoke('bright-task',{body:{texto:t,contexto:`Lista elegida: ${L[k]}\n${datos}\nReglas:\n${reglas}`}});
+ if(admin&&uid)try{
+  const listaAct=orden(k).slice(0,30).map((n,i)=>`${i+1}. ${n.nombre} (${pts(k,i)} pts)`).join('\n');
+  const{data,error}=await sb.functions.invoke('bright-task',{body:{texto:t,contexto:`Lista elegida: ${L[k]}\nTop 30:\n${listaAct}\nReglas:\n${reglas}`}});
   if(!error&&data){if(admin&&data.orden){zPend={orden:data.orden,k};return `Voy a hacer esto en ${L[k]}:\n${data.orden}\n\n¿Confirmas? Responde "sí" o "no".`}
    if(data.respuesta)return data.respuesta}
   if(error){let d='';try{d=(await error.context.json()).error}catch{}fallo=`\n\n(La IA falló: ${error.context?.status||''} ${d||error.message})`}}catch(x){fallo=`\n\n(La IA falló: ${x.message})`}
- return (charlar(t)||responder(t))+fallo}
+ return responder(t)+fallo}
 function subirFotos(){if(!admin||botOcupado)return;const k=admK,escrito=zTxt.split('\n').map(x=>x.trim()).filter(Boolean);
  const f=document.createElement('input');f.type='file';f.accept='image/*';f.multiple=true;
  f.onchange=async()=>{const fotos=[...f.files];if(!fotos.length)return;botOcupado=true;let r;
@@ -892,7 +951,8 @@ function subirFotos(){if(!admin||botOcupado)return;const k=admK,escrito=zTxt.spl
   charla.push({bot:true,t:r});botOcupado=false;pintarZumi();if(botVoz)hablar(r)};
  f.click()}
 const PLANTILLAS={'Crear vacíos':'crear 20 puestos','Mover':'sube NOMBRE al 1','Intercambiar':'intercambia NOMBRE y NOMBRE','Ordenar':'ordenar\n','Renombrar':'renombrar Vacío 1 a NOMBRE'};
-const barra=()=>admin?`<div style="display:flex;gap:6px;overflow-x:auto;padding:6px 8px;flex:none">${Object.keys(PLANTILLAS).map(t=>`<button data-z="plantilla" data-k="${t}" style="flex:none">${t}</button>`).join('')}<button data-z="foto" style="flex:none">📷 Imágenes</button><button data-z="lista" data-k="${Object.keys(L)[(Object.keys(L).indexOf(admK)+1)%3]}" style="flex:none">📋 ${L[admK]}</button></div>`:'';
+const Z_ICONS={'Crear vacíos':['＋','Vacíos','z-cmd-warn'],'Mover':['⇄','Mover',''],'Intercambiar':['↺','Swap',''],'Ordenar':['↕','Ordenar',''],'Renombrar':['✎','Renombrar','']};
+const barra=()=>{if(!admin)return'';const next=Object.keys(L)[(Object.keys(L).indexOf(admK)+1)%3];return `<div class="z-barra"><span class="z-barra-lbl">Comandos rápidos</span><div class="z-barra-grid">${Object.keys(PLANTILLAS).map(t=>{const[ic,txt,cls]=Z_ICONS[t]||['',t,''];return `<button data-z="plantilla" data-k="${t}" class="z-cmd ${cls}"><span>${ic}</span><span>${txt}</span></button>`}).join('')}<button data-z="foto" class="z-cmd"><span>📷</span><span>Fotos</span></button><button data-z="lista" data-k="${next}" class="z-cmd z-cmd-list"><span>📋</span><span>${L[admK]}</span></button></div></div>`};
 // ===== CHAT DE ZUMI (pantalla completa; no se guarda) =====
 let zTxt='',zMenu=false,zMover=false,zAntes='niveles';
 function pintarZumi(){let d=$('#zchat');if(tab!='zumi'){d?.remove();return}
