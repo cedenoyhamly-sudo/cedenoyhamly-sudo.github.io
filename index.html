@@ -894,7 +894,7 @@ function hablar(t){if(!('speechSynthesis' in window))return;speechSynthesis.canc
 // ===== ZUMI 2.1: ENRUTADOR DE INTENCIONES + VERDAD DE DATOS + ACCIONES CON CONFIRMACIÓN =====
 const azar=a=>a[Math.floor(Math.random()*a.length)];
 const listo=()=>azar(['¡Listo, senpai!','¡Hecho!','Misión cumplida UwU.','¡Ya quedó!','Todo en orden, jefe.']);
-const VERSION='2.1.0-router';
+const VERSION='2.2.0-router';
 
 // --- Memoria y aprendizaje continuo (se guarda en localStorage por cada interacción) ---
 const Z_MEM_KEY='zumi_memoria_v1';
@@ -991,16 +991,33 @@ function clasificarIntencion(textoOriginal,o){
   return {tipo:'accion'};
  }
 
- // Chat: saludos, despedidas, preguntas sobre Zumi o conversación general (NO inyecta listas ni reglas)
- if(/^(hola|holi|buenas|hey|saludos|que\s*tal|buenos\s*d[ií]as|buenas\s*tardes|buenas\s*noches)/i.test(t)||
-    c.includes('gracias')||c.includes('chao')||c.includes('adios')||c.includes('nosvemos')||
-    /^(qu[eé]\s+eres|eres\s+(una?\s+)?ia|qu[eé]\s+es\s+zumi|qui[eé]n\s+eres|c[oó]mo\s+est[aá]s|c[oó]mo\s+te\s+llamas|versi[oó]n)/i.test(t)||
-    c.includes('ayuda')||c.includes('quehaces')||c.includes('puedeshacer')||c.includes('memoria')||c.includes('quehasaprendido')){
-  return {tipo:'chat'};
- }
-
- // Consulta: pide datos reales de niveles, jugadores, top, reglas o postular
+ // Se quita el saludo inicial para que "hola, dime el top" cuente como consulta
+ const resto=clave(sinSaludo(t));
+ if(!resto||ENTRENO.chat.test(resto))return {tipo:'chat'};
+ if(ENTRENO.ayuda.test(resto))return {tipo:'ayuda'};
+ if(ENTRENO.analisis.test(resto))return {tipo:'analisis'};
  return {tipo:'consulta'};
+}
+
+// --- Entrenamiento: añade aquí más frases (sin espacios ni tildes), separadas por | ---
+var ENTRENO={
+ chat:/^(gracias|muchasgracias|chao|adios|nosvemos|quetal|comoestas|queeres|quien(es)?eres|eresuna?ia|queeszumi|comotellamas|version|memoria|quehasaprendido|jaja+|ok|vale)$/,
+ ayuda:/^(ayuda|ayudame|help|quehaces|quepuedeshacer|comofuncionas|comoteuso|necesitoayuda)$/,
+ analisis:/(analiza|analisis|compara|versus|diferenciaentre|quienesmejor|cualesmasdificil|estadisticas|resumen|cuantosniveles)/
+};
+function sinSaludo(t){return String(t).replace(/^\s*(hola|holi|buenas(\s+(tardes|noches))?|buenos\s+d[ií]as|hey|saludos)(?![\p{L}])(\s+zumi(?![\p{L}]))?[\s,.!¡¿?]*/iu,'')}
+
+function responderAyuda(){
+ return 'Puedo hacer esto:\n• Consultar: "top", o el nombre de un nivel o jugador.\n• Analizar: "compara A y B", "estadísticas".\n• Postular: "postular nivel".'+(rolActual()=='user'?'':'\n• Editar: crear, mover o renombrar niveles.');
+}
+
+function responderAnalisis(t){
+ const niv=Object.keys(L).flatMap(k=>orden(k).map((n,i)=>({k,n,i}))).filter(x=>menciona(t,x.n.nombre));
+ if(niv.length>1)return niv.map(({k,n,i})=>`${n.nombre}: #${i+1} de ${L[k]}, ${pts(k,i)} pts, ${lista(n.victors).length} victors`).join('\n');
+ const js=[['chapel','Chapel y Challenge'],['main','Main']].flatMap(([r,txt])=>jugadores(RK[r]).filter(j=>menciona(t,j.nom)).map(j=>`${j.nom} (${txt}): ${j.p} pts, ${j.h.length} niveles`));
+ if(js.length)return js.join('\n');
+ if(/compara|versus|diferencia|mejor|dif[ií]cil/i.test(t))return 'Dime dos nombres de niveles o jugadores tal como aparecen en la página.';
+ return Object.keys(L).map(k=>`${L[k]}: ${D[k].length} niveles${D[k].length?', top 1: '+orden(k)[0].nombre:''}`).join('\n');
 }
 
 // --- Ejecución local determinista (edita TODAS las listas y páginas según rol) ---
@@ -1132,11 +1149,39 @@ function responderConsulta(t,k){
  return res;
 }
 
+// --- Lecciones de Zumi: [frases separadas por |, respuesta] ---
+const LECCIONES=[
+ ['quién te creó|quién te hizo','Me crearon para Glass Chapel List.'],
+ ['cómo se calculan los puntos|cómo funcionan los puntos','El top 1 vale más y cada puesto más abajo vale menos. Dime el nombre de un nivel y te digo sus puntos.'],
+ ['el más difícil|número 1|hardest','Escribe "top" y te muestro los primeros de cada lista.'],
+ ['cómo subo un récord|enviar mi victor','Escribe "postular" y te doy los datos que debes mandar a un admin.'],
+];
+const leccion=t=>LECCIONES.find(([f])=>f.split('|').some(x=>menciona(t,x)))?.[1];
+
+// --- Conversación: [mensajes completos separados por |, varias respuestas] ---
+const CHARLA=[
+ ['bien|todo bien|muy bien|genial',['¡Me alegro! ¿Vienes a mirar la lista o a charlar un rato?','¡Qué bueno! ¿Has jugado algo hoy?']],
+ ['mal|muy mal|triste|estoy triste',['Vaya, lo siento. ¿Quieres contarme qué pasó?']],
+ ['aburrido|estoy aburrido|me aburro',['Podemos mirar el top. ¿Te atreves a adivinar cuál es el número 1?','¿Y si comparamos dos niveles? Dime cuáles.']],
+ ['qué haces|qué tal tu día|qué cuentas',['Aquí, pendiente de la lista. ¿Y tú?','Esperando preguntas. ¿Qué me cuentas?']],
+ ['me pasé un nivel|pasé un nivel|lo logré|gané',['¡Felicidades! ¿Qué nivel fue? Si quieres registrarlo, escribe "postular".']],
+ ['no puedo pasarlo|no puedo pasar un nivel|estoy atascado',['Ánimo, practica por partes y descansa de vez en cuando. ¿Con cuál estás?']],
+ ['te gusta geometry dash|juegas geometry dash',['No puedo jugar, pero me encanta hablar de niveles. ¿Cuál es tu favorito?']],
+ ['sí|claro|dale|ok|vale',['Perfecto, dime un nivel, un jugador o escribe "top".']],
+ ['no|nada|no sé',['Tranqui. Aquí estoy cuando quieras.']],
+ ['jaja|jajaja|xd',['Jaja. ¿Qué más me cuentas?']],
+];
+const conversar=t=>{const c=clave(sinSaludo(t)),f=CHARLA.find(([m])=>m.split('|').some(x=>clave(x)==c));return f&&azar(f[1])};
+
 let zPend=null;
 async function pensar(t,k){
  const o=normalizar(t);
  const {tipo}=clasificarIntencion(t,o);
+ if(tipo!='accion'&&leccion(t))return leccion(t);
+ if(tipo!='accion'&&conversar(t))return conversar(t);
  if(tipo=='chat')return responderChat(t);
+ if(tipo=='ayuda')return responderAyuda();
+ if(tipo=='analisis')return responderAnalisis(t);
  return responderConsulta(t,k);
 }
 
