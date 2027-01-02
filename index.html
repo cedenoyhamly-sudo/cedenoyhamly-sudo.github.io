@@ -860,7 +860,7 @@ function responder(q){const c=clave(q),todos=Object.keys(L).flatMap(k=>orden(k).
  if(c.includes('ayuda')||c.includes('quehaces')||c.includes('puedeshacer'))
   return 'Puedo buscar niveles, jugadores, el top 5, darte puntos por puesto, buscar en las reglas o darte una plantilla para postular un nivel/récord.';
  const pal=q.split(/\s+/).map(clave).filter(w=>w.length>3&&!['regla','reglas','puedo','como','para','sobre','esta','estas','este','estos','donde','cuando','cuanto'].includes(w));
- if(pal.length){const scored=String(reglas||'').split('\n').map(l=>({l,s:pal.filter(w=>clave(l).includes(w)).length})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s);
+ if(pal.length&&/regla|requisit|punt|estrella|luna|decora|porcentaje|v[ií]deo/i.test(q)){const scored=String(reglas||'').split('\n').map(l=>({l,s:pal.filter(w=>clave(l).includes(w)).length})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s);
   if(scored.length)return 'En las reglas dice:\n'+scored.slice(0,6).map(x=>x.l).join('\n');}
  if(c.includes('regla'))return 'Las reglas completas están en la pestaña Reglas.';
  return 'No encontré eso. Prueba preguntando por un nivel, un jugador, "top", "ayuda", "postular" o una palabra clave de las reglas.'}
@@ -1208,6 +1208,7 @@ const API_GD='https://gdbrowser.com/api/level/';
 async function internet(t){
  const q=t.replace(/^\s*busca\s+/i,'').trim();
  try{
+  cargando(/^\d+$/.test(q)?'Consultando GDBrowser':'Consultando Wikipedia');
   if(/^\d+$/.test(q)){const d=await(await fetch(API_GD+q)).json();
    return d.name?`${d.name}, de ${d.author}. Dificultad: ${d.difficulty}.`:'No encontré un nivel con ese ID.'}
   const d=await(await fetch(API_WIKI+encodeURIComponent(q))).json();
@@ -1216,11 +1217,81 @@ async function internet(t){
  }catch{return 'No pude obtener ese dato de internet.'}
 }
 
+// --- Apartados para todos: Preguntas (página + wikis) y Charla ---
+let zModo='preguntas';
+const WIKI_GD='https://geometry-dash.fandom.com/api.php?origin=*&format=json&action=query&list=search&srlimit=1&srsearch=';
+async function wikis(t){
+ const q=t.replace(/[¿?¡!]/g,' ').replace(/(^|\s)(zumi|qu[eé]|qui[eé]n(es)?|cu[aá]l(es)?|c[oó]mo|es|son|fue|sabes|dime|sobre|acerca|de|del|el|la|los|las|un|una|busca)(?=\s|$)/giu,' ').replace(/\s+/g,' ').trim();
+ if(q.length<3)return 'Dime un poco más sobre lo que quieres saber.';
+ cargando('Consultando Wikipedia y la wiki de GD');
+ const leer=async u=>{try{return await(await fetch(u+encodeURIComponent(q),{signal:AbortSignal.timeout(8000)})).json()}catch{return null}};
+ const[w,g]=await Promise.all([leer(API_WIKI),leer(WIKI_GD)]),r=[];
+ const a=Object.values(w?.query?.pages||{})[0],b=g?.query?.search?.[0];
+ if(a?.extract)r.push(`Wikipedia (${a.title}): ${a.extract}`);
+ if(b)r.push(`Wiki de GD, en inglés (${b.title}): ${b.snippet.replace(/<[^>]*>/g,'').replace(/&quot;/g,'"').replace(/&amp;/g,'&')}…`);
+ return r.join('\n\n')||(w||g?'No encontré nada sobre eso.':'No pude conectarme a las wikis.');
+}
+function charlar(t){
+ return conversar(t)||leccion(t)||(clasificarIntencion(t,t).tipo=='chat'?responderChat(t):azar(['Cuéntame más, ¿cómo fue eso?','Interesante. ¿Tú qué opinas?','Ya veo. ¿Qué te gustaría hacer ahora?']));
+}
+
+// --- Indicador de carga (desaparece solo al repintar el chat) ---
+function cargando(txt){const m=$('#z_msgs');if(!m)return;let d=$('#z_carga');
+ if(!d){d=document.createElement('div');d.id='z_carga';d.style.cssText='margin:8px 0;opacity:.8';m.append(d)}
+ d.innerHTML=`<span style="display:inline-block">⏳</span> ${txt}…`;
+ d.firstChild.animate([{transform:'rotate(0)'},{transform:'rotate(360deg)'}],{duration:1000,iterations:Infinity});m.scrollTop=1e9}
+
+// --- Panel visual de comandos (solo admins) ---
+const CMDS={mover:'⇄ Cambiar puesto',swap:'↺ Intercambiar',editar:'✎ Editar datos',nuevo:'＋ Agregar nivel'};
+const CAMPOS=[['nombre','Nombre'],['idgd','ID de GD'],['desc','Descripción'],['creador','Creador'],['verificador','Verificador'],['victors','Victors (separados por coma)']];
+function abrirPanel(){if(!admin)return;
+ let cmd='mover',k=admK,a=null,b=null,aviso='',ocupado=false;
+ const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:90;overflow:auto;background:#0b141a;color:#fff;padding:calc(10px + env(safe-area-inset-top,0px)) 10px calc(20px + env(safe-area-inset-bottom,0px))';
+ const bt=(p,v,t,on)=>`<button data-p="${p}" data-v="${e(v)}" style="margin:3px;${on?'outline:2px solid var(--acento)':''}">${t}</button>`;
+ function pintar(){
+  const l=orden(k),na=l.find(x=>x.id==a),nb=l.find(x=>x.id==b);
+  const mini=(x,i,on,p)=>`<button data-p="${p}" data-v="${e(x.id)}" style="padding:4px;${on?'outline:3px solid var(--acento)':''}">${x.img?`<img src="${e(x.img)}" alt="" loading="lazy" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px">`:'<div style="aspect-ratio:16/9;display:grid;place-items:center">Sin foto</div>'}<small>#${i+1} ${e(x.nombre)}</small></button>`;
+  const rejilla=(sel,p)=>`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">${l.map((x,i)=>mini(x,i,x.id==sel,p)).join('')}</div>`;
+  const puesto=max=>`<label>Puesto (1 a ${max}) <input id="p_pos" type="number" min="1" max="${max}" value="${max}"></label>`;
+  let h='';
+  if(cmd=='nuevo'||(cmd=='editar'&&na))h=CAMPOS.map(([f,t])=>`<label style="display:block">${t}<input id="p_${f}" value="${e(cmd=='editar'?na[f]:'')}" style="width:100%"></label>`).join('')+(cmd=='nuevo'?puesto(l.length+1):'')+bt('ok','','Guardar');
+  else if(cmd=='mover'&&na)h=`<p>Mover <b>${e(na.nombre)}</b></p>${puesto(l.length)}${bt('ok','','Mover')}`;
+  else if(cmd=='swap'&&na&&nb)h=`<p>Intercambiar <b>${e(na.nombre)}</b> con <b>${e(nb.nombre)}</b></p>${bt('ok','','Confirmar')}`;
+  const guia=cmd=='nuevo'?'':cmd=='swap'&&na?'<p>Elige el segundo nivel:</p>':'<p>Elige un nivel:</p>';
+  d.innerHTML=bt('cerrar','','← Cerrar')+`<div>${Object.entries(L).map(([v,t])=>bt('lista',v,t,v==k)).join('')}</div><div>${Object.entries(CMDS).map(([v,t])=>bt('cmd',v,t,v==cmd)).join('')}</div><p>${e(aviso)}</p>${h}${guia}${cmd=='nuevo'?'':rejilla(a,'nivel')}`;
+ }
+ const val=f=>d.querySelector('#p_'+f)?.value.trim()??'';
+ async function guardar(){
+  const l=orden(k),na=l.find(x=>x.id==a),nb=l.find(x=>x.id==b),pos=Number(val('pos'));
+  if(cmd=='mover'){if(!(pos>=1))throw new Error('Escribe un puesto válido.');await colocar(k,na,pos)}
+  else if(cmd=='swap'){const fila=(x,y)=>{const{id,...r}=x;return{id,data:{...r,pos:y.pos}}};ok(await sb.from(k).upsert([fila(na,nb),fila(nb,na)]))}
+  else{const datos=Object.fromEntries(CAMPOS.map(([f])=>[f,val(f)]));
+   if(!datos.nombre)throw new Error('Falta el nombre.');
+   if(l.some(x=>x.id!=a&&clave(x.nombre)==clave(datos.nombre)))throw new Error('Ya existe un nivel con ese nombre.');
+   if(cmd=='editar')await db.doc(k+'/'+a).update(datos);
+   else await colocar(k,{id:crypto.randomUUID(),...datos},pos>=1?pos:l.length+1)}
+  await refrescar();
+ }
+ d.onclick=async ev=>{const x=ev.target.closest('button[data-p]');if(!x||ocupado)return;const{p,v}=x.dataset;
+  if(p=='cerrar'){d.remove();return pintarZumi()}
+  if(p=='ok'){ocupado=true;x.textContent='⏳ Guardando…';
+   try{await guardar();aviso='Guardado.';a=b=null}catch(er){aviso='No se guardó: '+er.message}ocupado=false;return pintar()}
+  aviso='';
+  if(p=='lista'){k=v;a=b=null}
+  if(p=='cmd'){cmd=v;a=b=null}
+  if(p=='nivel'){if(cmd=='swap'&&a&&v!=a)b=v;else{a=v;b=null}}
+  pintar();if(p=='nivel')d.scrollTop=0};
+ document.body.append(d);pintar();
+}
+
 let zPend=null;
 async function pensar(t,k){
+ cargando('Zumi está escribiendo');await new Promise(r=>setTimeout(r,500));
  if(/^\s*busca\s+/i.test(t))return internet(t);
  t=String(t).replace(/^(\s*)h+o+l+[ai]+(?![\p{L}])/iu,'$1hola');
  const r0=rapido(t);if(r0)return r0;
+ if(/(borr|elimin|vac[ií])/i.test(t)&&/tod[oa]s?(\s|$)/i.test(t))return 'No borré nada. Para vaciar la lista elegida escribe: borrar toda la lista (solo el owner, y pide confirmación).';
+ if(zModo=='charla')return charlar(t);
  const o=normalizar(t);
  const {tipo}=clasificarIntencion(t,o);
  if(tipo!='accion'&&leccion(t))return leccion(t);
@@ -1230,7 +1301,8 @@ async function pensar(t,k){
  if(tipo=='chat')return responderChat(t);
  if(tipo=='ayuda')return responderAyuda();
  if(tipo=='analisis')return responderAnalisis(t);
- return responderConsulta(t,k);
+ const res=responderConsulta(t,k);
+ return res.startsWith('Ese dato no figura')?wikis(t):res;
 }
 
 function subirFotos(){if(!admin||botOcupado)return;const k=admK,escrito=zTxt.split('\n').map(x=>x.trim()).filter(Boolean);
@@ -1280,6 +1352,7 @@ function pintarZumi(){let d=$('#zchat');if(tab!='zumi'){d?.remove();return}
  const foco=document.activeElement?.id=='z_txt',op=(a,t,k='')=>`<button data-z="${a}" data-k="${k}">${t}</button>`;
  d.innerHTML=`<div style="display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;background:#202c33">${op('salir','←')}<img src="${BOT_IMG}" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:top"><div style="flex:1"><b>Zumi</b><br><small>${zMover?'Mover puestos: '+L[admK]:`Zumi AI · Router · ${rolActual()} · ${VERSION}`}</small></div>${op('menu','⋮')}</div>
  ${zMenu?`<div style="display:flex;flex-direction:column;gap:4px;padding:8px;background:#233138">${admin?op('modo',zMover?'Volver a preguntas':'Mover puestos')+(zMover?Object.entries(L).map(([k,t])=>op('lista',(k==admK?'✓ ':'')+t,k)).join(''):''):''}${op('voz','Voz: '+(botVoz?'activada':'silenciada'))}${op('borrar','Vaciar chat')}</div>`:''}
+ <div style="display:flex;gap:6px;padding:6px 8px">${[['preguntas','❓ Preguntas'],['charla','💬 Charla']].map(([m,n])=>`<button data-z="tema" data-k="${m}" style="flex:1;${m==zModo?'outline:2px solid var(--acento)':'opacity:.6'}">${n}</button>`).join('')}${admin?'<button data-z="panel">🧩 Comandos</button>':''}</div>
  <div id="z_msgs" style="flex:1;overflow:auto;padding:10px">${charla.map(m=>globo(m)).join('')}</div>
  ${barra()}<div style="display:flex;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))"><textarea id="z_txt" rows="${zMover||zTxt.includes('\n')?3:1}" placeholder="${zMover?'sube Nombre al 3':'Mensaje o comando'}" style="flex:1">${e(zTxt)}</textarea>${op('enviar','➤')}</div>`;
  $('#z_msgs').scrollTop=1e9;if(foco)$('#z_txt').focus()}
@@ -1288,7 +1361,9 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('#zchat b
  if(a=='salir'){tab=zAntes;zMenu=false;window.speechSynthesis?.cancel();return render()}
  if(a=='plantilla'){zTxt=PLANTILLAS[b.dataset.k];pintarZumi();return $('#z_txt').focus()}
  if(a=='foto')return subirFotos();
+ if(a=='panel')return abrirPanel();
  if(a=='menu')zMenu=!zMenu;
+ if(a=='tema')zModo=b.dataset.k;
  if(a=='modo'){zMover=!zMover;zMenu=false}
  if(a=='lista'){admK=b.dataset.k;zMenu=false}
  if(a=='voz'){botVoz=!botVoz;if(!botVoz)window.speechSynthesis?.cancel()}
