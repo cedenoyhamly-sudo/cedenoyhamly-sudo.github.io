@@ -831,7 +831,8 @@ function planBot(niveles,texto){
   return[...nuevos,...l.filter(n=>!nuevos.includes(n))]}
  for(const x of lineas){let m;
   if(m=x.match(/^(sube|baja)\s+(.+?)\s+(\d+)\s+puestos?$/i)){const n=buscar(m[2]);mover(n,Math.max(1,Math.min(l.length,l.indexOf(n)+1+(m[1].toLowerCase()=='sube'?-m[3]:+m[3]))));continue}
-  if(m=x.match(/^(?:sube|baja|mueve|pon)\s+(.+?)\s+(?:al|en el|a)\s+(?:top|puesto)?\s*#?(\d+)$/i))mover(buscar(m[1]),+m[2]);
+  if(m=x.match(/^(?:sube|baja|mueve|pon)\s+(.+?)\s+al\s+final$/i))mover(buscar(m[1]),l.length);
+  else if(m=x.match(/^(?:sube|baja|mueve|pon)\s+(.+?)\s+(?:al|en el|a)\s+(?:top|puesto)?\s*#?(\d+)$/i))mover(buscar(m[1]),+m[2]);
   else if(m=x.match(/^(?:intercambia|cambia)\s+(.+?)\s+(?:y|con)\s+(.+)$/i)){const a=buscar(m[1]),b=buscar(m[2]),i=l.indexOf(a),j=l.indexOf(b);l[i]=b;l[j]=a}
   else throw new Error('No entendí: "'+x+'".')}
  return l}
@@ -845,7 +846,7 @@ const barras=n=>String(n.links||'').split('\n').map(x=>{const m=x.match(/^(.*?)\
  const red=/tiktok\.com/i.test(m[2])?'TikTok':/youtu/i.test(m[2])?'YouTube':'Enlace';
  return `<a href="${e(m[2])}" target="_blank" rel="noopener" style="display:block;margin:6px 0;padding:10px 12px;border-radius:8px;background:#222;color:#fff;text-decoration:none">${e(m[1].trim()||'Victor')} · ${red} ↗</a>`}).join('');
 // ===== ZUMI PARA USUARIOS (solo lee; la charla no se guarda) =====
-const charla=[{bot:true,t:'¡Hola! Soy Zumi. Pregúntame por un nivel, un jugador, el top o las reglas.'}];
+const charla=[{bot:true,t:'¡Hola! Soy Zumi AI. Pregúntame por un nivel, un jugador, el top, las reglas o pídeme una acción.'}];
 const palabras=t=>' '+String(t).split(/[^\p{L}\p{N}]+/u).map(clave).filter(Boolean).join(' ')+' ';
 const menciona=(t,n)=>!!clave(n)&&palabras(t).includes(palabras(n));
 function responder(q){const c=clave(q),todos=Object.keys(L).flatMap(k=>orden(k).map((n,i)=>({k,n,i})));
@@ -897,18 +898,36 @@ function charlar(t){const c=clave(t);
  if(/^(hola|holi|buenas|hey)/.test(c))return azar(['¡Hola! ¿Qué quieres saber de la lista?','¡Holi! Aquí estoy.','¡Hola, senpai! ¿En qué te ayudo?']);
  if(c.includes('gracias'))return azar(['¡De nada!','Para eso estoy UwU.','¡Cuando quieras!']);
  if(c.includes('comoestas'))return azar(['¡Muy bien! Lista para revisar niveles.','Con las antenas al cien, gracias.']);
- if(c.includes('quieneres'))return 'Soy Zumi, la asistente de la lista.';
+ if(c.includes('quieneres'))return 'Soy Zumi AI, la asistente de la lista.';
  if(/^(adios|chao|bye)/.test(c))return azar(['¡Nos vemos!','¡Suerte con tus intentos!']);
  return null}
 const NUMS={un:1,uno:1,dos:2,tres:3,cuatro:4,cinco:5,diez:10,quince:15,veinte:20,treinta:30,cincuenta:50,cien:100};
 function normalizar(t){return t.trim().split('\n').map(x=>x.trim()
- .replace(/^(?:oye\s+)?(?:zumi[,:]?\s+)?/i,'').replace(/^(?:por favor,?\s+|puedes\s+|podr[ií]as\s+|quiero que\s+|necesito que\s+)+/i,'').replace(/,?\s*por favor|[.!?¿¡]+$|^[¿¡]/gi,'')
+ .replace(/^(?:oye\s+)?(?:zumi\s*(?:ai)?[,:]?\s+)?/i,'').replace(/^(?:por favor,?\s+|puedes\s+|podr[ií]as\s+|quiero que\s+|necesito que\s+|me ayudas a\s+|ayuda a\s+)+/i,'').replace(/,?\s*por favor|[.!?¿¡]+$|^[¿¡]/gi,'')
  .replace(/^(?:s[uú]beme|s[uú]be|subir)\s/i,'sube ').replace(/^(?:b[aá]jame|b[aá]ja|bajar)\s/i,'baja ') .replace(/^(?:posiciona|posicionar|ubica|ubicar|pone)\s+(?:a\s+)?/i,'mueve ').replace(/\s+(?:como|en el|al|a)\s+(?:el\s+)?(?:top|puesto)\s*#?(\d+)$/i,' al $1')
  .replace(/^(?:coloca|colocar|manda|mandar|poner|ponme|pon|mover|muevas?)\s/i,'mueve ')
- .replace(/^(?:crees|créame|creame|hazme|haz|añade|crear|crea)\s+(\S+)\s+(?:puestos?|niveles?)/i,(_,n)=>'crear '+(NUMS[n.toLowerCase()]||n)+' puestos')
- .replace(/\s+(?:de primero|al primero|al primer puesto|al inicio|arriba del todo)$/i,' al 1')).join('\n')}
-const esExtra=/^(crear|renombra|creador|verificador|video|descripci[oó]n|agrega victor)/i;
+ .replace(/^(?:crees|créame|creame|hazme|haz|añade|anade|agrega|agregar|crear|crea)\s+(\S+)\s+(?:puestos?|niveles?|espacios?|vac[ií]os?)/i,(_,n)=>'crear '+(NUMS[n.toLowerCase()]||n)+' puestos')
+ .replace(/^(?:agrega|anade|añade|crea|crear)\s+(?:un\s+nivel\s+(?:llamado|que se llama|se llama)\s+|nivel\s+)([^,]+?)(?:\s+(?:en el|al|a)\s+(?:[uú]ltimo\s+puesto|final|fondo))$|^agrega\s+un\s+nuevo\s+nivel,?\s*se\s+llama\s+([^,]+?)\s+en\s+el\s+[uú]ltimo\s+puesto$/i,(_,a,b,c)=>'crear nivel '+(a||b||c).trim()+' al final')
+ .replace(/\s+(?:de primero|al primero|al primer puesto|al inicio|arriba del todo)$/i,' al 1')
+ .replace(/\s+(?:de [uú]ltimo|al [uú]ltimo|al [uú]ltimo puesto|al final|abajo del todo)$/i,' al final')).join('\n')}
+const esExtra=/^(crear|renombra|creador|verificador|video|descripci[oó]n|agrega victor|borra nivel|elimina nivel)/i;
 async function extra(o,k){const lineas=o.split('\n').map(x=>x.trim()).filter(Boolean);let m;
+ if(m=o.match(/^crear\s+nivel\s+(.+?)\s+al\s+final$/i)){
+  const nombre=m[1].replace(/["“”]/g,'').trim();
+  if(!nombre)throw new Error('Falta el nombre del nivel.');
+  if(D[k].some(n=>clave(n.nombre)==clave(nombre)))throw new Error('Ya existe un nivel llamado "'+nombre+'" en '+L[k]+'.');
+  const pos=orden(k).length+1;
+  const fila={id:'n'+Date.now(),data:{nombre,creador:'',verificador:'',victors:'',video:'',idgd:'',desc:'',pos}};
+  ok(await sb.from(k).upsert([fila]));await refrescar();return `${listo()} Agregué "${nombre}" en el puesto #${pos} de ${L[k]}.`}
+ if(m=o.match(/^(?:borra|elimina)\s+nivel\s+(.+)$/i)){
+  const objetivo=m[1].replace(/["“”]/g,'').trim();
+  const niv=D[k].find(n=>clave(n.nombre)==clave(objetivo));
+  if(!niv)throw new Error('No encontré el nivel "'+objetivo+'" en '+L[k]+'.');
+  await db.doc(k+'/'+niv.id).delete();
+  const rest=orden(k).filter(n=>n.id!=niv.id);
+  const filas=rest.flatMap((x,i)=>{if(x.pos==i+1)return[];const{id,...d}=x;return[{id,data:{...d,pos:i+1}}]});
+  if(filas.length)ok(await sb.from(k).upsert(filas));
+  await refrescar();return `${listo()} Borré "${niv.nombre}" de ${L[k]}.`}
  if(m=o.match(/^crear\s+(\d+)\s+puestos(.*)$/i)){const c=+m[1];if(c<1||c>500)return 'Puedo crear de 1 a 500 puestos por vez.';
   const pide=m[2].match(/(?:nombre|llamad[oa]s?|se llamen)\s+(?:de\s+)?(.+)$/i),raiz=pide?pide[1].replace(/["“”]/g,'').replace(/\s*\d+$/,'').trim():'Vacío';
   const base=orden(k).length;let num=0;const filas=[];
@@ -931,14 +950,7 @@ const VERSION='1.2.5';
 async function pensar(t,k){if(/versi[oó]n/i.test(t))return 'Mi versión actual es la '+VERSION+'.';
  if(/^no[.!]?$/i.test(t))return 'Vale, no cambié nada.';
  const ch=charlar(t);if(ch)return ch;
- let fallo='';
- if(admin&&uid)try{
-  const listaAct=orden(k).slice(0,30).map((n,i)=>`${i+1}. ${n.nombre} (${pts(k,i)} pts)`).join('\n');
-  const{data,error}=await sb.functions.invoke('bright-task',{body:{texto:t,contexto:`Lista elegida: ${L[k]}\nTop 30:\n${listaAct}\nReglas:\n${reglas}`}});
-  if(!error&&data){if(admin&&data.orden){zPend={orden:data.orden,k};return `Voy a hacer esto en ${L[k]}:\n${data.orden}\n\n¿Confirmas? Responde "sí" o "no".`}
-   if(data.respuesta)return data.respuesta}
-  if(error){let d='';try{d=(await error.context.json()).error}catch{}fallo=`\n\n(La IA falló: ${error.context?.status||''} ${d||error.message})`}}catch(x){fallo=`\n\n(La IA falló: ${x.message})`}
- return responder(t)+fallo}
+ return responder(t)}
 function subirFotos(){if(!admin||botOcupado)return;const k=admK,escrito=zTxt.split('\n').map(x=>x.trim()).filter(Boolean);
  const f=document.createElement('input');f.type='file';f.accept='image/*';f.multiple=true;
  f.onchange=async()=>{const fotos=[...f.files];if(!fotos.length)return;botOcupado=true;let r;
@@ -958,7 +970,7 @@ let zTxt='',zMenu=false,zMover=false,zAntes='niveles';
 function pintarZumi(){let d=$('#zchat');if(tab!='zumi'){d?.remove();return}
  if(!d){d=document.createElement('div');d.id='zchat';d.style.cssText='position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;background:#0b141a;color:#fff';document.body.append(d)}
  const foco=document.activeElement?.id=='z_txt',op=(a,t,k='')=>`<button data-z="${a}" data-k="${k}">${t}</button>`;
- d.innerHTML=`<div style="display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;background:#202c33">${op('salir','←')}<img src="${BOT_IMG}" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:top"><div style="flex:1"><b>Zumi</b><br><small>${zMover?'Mover puestos: '+L[admK]:'Preguntas sobre la lista · 1.2.5'}</small></div>${op('menu','⋮')}</div>
+ d.innerHTML=`<div style="display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;background:#202c33">${op('salir','←')}<img src="${BOT_IMG}" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:top"><div style="flex:1"><b>Zumi</b><br><small>${zMover?'Mover puestos: '+L[admK]:'Zumi AI · Preguntas y comandos · 1.2.5'}</small></div>${op('menu','⋮')}</div>
  ${zMenu?`<div style="display:flex;flex-direction:column;gap:4px;padding:8px;background:#233138">${admin?op('modo',zMover?'Volver a preguntas':'Mover puestos')+(zMover?Object.entries(L).map(([k,t])=>op('lista',(k==admK?'✓ ':'')+t,k)).join(''):''):''}${op('voz','Voz: '+(botVoz?'activada':'silenciada'))}${op('borrar','Vaciar chat')}</div>`:''}
  <div id="z_msgs" style="flex:1;overflow:auto;padding:10px">${charla.map(m=>globo(m)).join('')}</div>
  ${barra()}<div style="display:flex;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))"><textarea id="z_txt" rows="${zMover||zTxt.includes('\n')?3:1}" placeholder="${zMover?'sube Nombre al 3':'Mensaje'}" style="flex:1">${e(zTxt)}</textarea>${op('enviar','➤')}</div>`;
