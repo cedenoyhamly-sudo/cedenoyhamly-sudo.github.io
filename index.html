@@ -1242,28 +1242,32 @@ function cargando(txt){const m=$('#z_msgs');if(!m)return;let d=$('#z_carga');
  d.firstChild.animate([{transform:'rotate(0)'},{transform:'rotate(360deg)'}],{duration:1000,iterations:Infinity});m.scrollTop=1e9}
 
 // --- Panel visual de comandos (solo admins) ---
-const CMDS={mover:'⇄ Cambiar puesto',swap:'↺ Intercambiar',editar:'✎ Editar datos',nuevo:'＋ Agregar nivel'};
+const CMDS={mover:'⇄ Cambiar puesto',swap:'↺ Intercambiar',editar:'✎ Editar datos',nuevo:'＋ Agregar nivel',borrar:'🗑 Eliminar'};
 const CAMPOS=[['nombre','Nombre'],['idgd','ID de GD'],['desc','Descripción'],['creador','Creador'],['verificador','Verificador'],['victors','Victors (separados por coma)']];
-function abrirPanel(){if(!admin)return;
- let cmd='mover',k=admK,a=null,b=null,aviso='',ocupado=false;
+function abrirPanel(c0='mover',nums=[]){if(!admin)return;
+ let cmd=c0,k=admK,sel=new Set(orden(admK).filter((x,i)=>nums.includes(i+1)).map(x=>x.id)),a=null,b=null,aviso='',ocupado=false;
  const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:90;overflow:auto;background:#0b141a;color:#fff;padding:calc(10px + env(safe-area-inset-top,0px)) 10px calc(20px + env(safe-area-inset-bottom,0px))';
  const bt=(p,v,t,on)=>`<button data-p="${p}" data-v="${e(v)}" style="margin:3px;${on?'outline:2px solid var(--acento)':''}">${t}</button>`;
  function pintar(){
   const l=orden(k),na=l.find(x=>x.id==a),nb=l.find(x=>x.id==b);
   const mini=(x,i,on,p)=>`<button data-p="${p}" data-v="${e(x.id)}" style="padding:4px;${on?'outline:3px solid var(--acento)':''}">${x.img?`<img src="${e(x.img)}" alt="" loading="lazy" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px">`:'<div style="aspect-ratio:16/9;display:grid;place-items:center">Sin foto</div>'}<small>#${i+1} ${e(x.nombre)}</small></button>`;
-  const rejilla=(sel,p)=>`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">${l.map((x,i)=>mini(x,i,x.id==sel,p)).join('')}</div>`;
+  const rejilla=(marcado,p)=>`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">${l.map((x,i)=>mini(x,i,cmd=='borrar'?sel.has(x.id):x.id==marcado,p)).join('')}</div>`;
   const puesto=max=>`<label>Puesto (1 a ${max}) <input id="p_pos" type="number" min="1" max="${max}" value="${max}"></label>`;
   let h='';
   if(cmd=='nuevo'||(cmd=='editar'&&na))h=CAMPOS.map(([f,t])=>`<label style="display:block">${t}<input id="p_${f}" value="${e(cmd=='editar'?na[f]:'')}" style="width:100%"></label>`).join('')+(cmd=='nuevo'?puesto(l.length+1):'')+bt('ok','','Guardar');
   else if(cmd=='mover'&&na)h=`<p>Mover <b>${e(na.nombre)}</b></p>${puesto(l.length)}${bt('ok','','Mover')}`;
   else if(cmd=='swap'&&na&&nb)h=`<p>Intercambiar <b>${e(na.nombre)}</b> con <b>${e(nb.nombre)}</b></p>${bt('ok','','Confirmar')}`;
-  const guia=cmd=='nuevo'?'':cmd=='swap'&&na?'<p>Elige el segundo nivel:</p>':'<p>Elige un nivel:</p>';
+  if(cmd=='borrar'&&sel.size)h=`<p>Vas a eliminar: <b>${l.map((x,i)=>sel.has(x.id)?'#'+(i+1)+' '+e(x.nombre):'').filter(Boolean).join(', ')}</b>. No se puede deshacer.</p>${bt('ok','','Sí, eliminar '+sel.size)}`;
+  const guia=cmd=='borrar'?'<p>Toca los niveles que quieres quitar:</p>':cmd=='nuevo'?'':cmd=='swap'&&na?'<p>Elige el segundo nivel:</p>':'<p>Elige un nivel:</p>';
   d.innerHTML=bt('cerrar','','← Cerrar')+`<div>${Object.entries(L).map(([v,t])=>bt('lista',v,t,v==k)).join('')}</div><div>${Object.entries(CMDS).map(([v,t])=>bt('cmd',v,t,v==cmd)).join('')}</div><p>${e(aviso)}</p>${h}${guia}${cmd=='nuevo'?'':rejilla(a,'nivel')}`;
  }
  const val=f=>d.querySelector('#p_'+f)?.value.trim()??'';
  async function guardar(){
   const l=orden(k),na=l.find(x=>x.id==a),nb=l.find(x=>x.id==b),pos=Number(val('pos'));
-  if(cmd=='mover'){if(!(pos>=1))throw new Error('Escribe un puesto válido.');await colocar(k,na,pos)}
+  if(cmd=='borrar'){for(const id of sel)await db.doc(k+'/'+id).delete();
+   await refrescar();const filas=orden(k).filter(x=>!sel.has(x.id)).map((x,i)=>{const{id,...r}=x;return{id,data:{...r,pos:i+1}}});
+   if(filas.length)ok(await sb.from(k).upsert(filas));sel.clear()}
+  else if(cmd=='mover'){if(!(pos>=1))throw new Error('Escribe un puesto válido.');await colocar(k,na,pos)}
   else if(cmd=='swap'){const fila=(x,y)=>{const{id,...r}=x;return{id,data:{...r,pos:y.pos}}};ok(await sb.from(k).upsert([fila(na,nb),fila(nb,na)]))}
   else{const datos=Object.fromEntries(CAMPOS.map(([f])=>[f,val(f)]));
    if(!datos.nombre)throw new Error('Falta el nombre.');
@@ -1277,9 +1281,9 @@ function abrirPanel(){if(!admin)return;
   if(p=='ok'){ocupado=true;x.textContent='⏳ Guardando…';
    try{await guardar();aviso='Guardado.';a=b=null}catch(er){aviso='No se guardó: '+er.message}ocupado=false;return pintar()}
   aviso='';
-  if(p=='lista'){k=v;a=b=null}
-  if(p=='cmd'){cmd=v;a=b=null}
-  if(p=='nivel'){if(cmd=='swap'&&a&&v!=a)b=v;else{a=v;b=null}}
+  if(p=='lista'){k=v;a=b=null;sel.clear()}
+  if(p=='cmd'){cmd=v;a=b=null;sel.clear()}
+  if(p=='nivel'){if(cmd=='borrar'){sel.has(v)?sel.delete(v):sel.add(v);const y=d.scrollTop;pintar();d.scrollTop=y;return}if(cmd=='swap'&&a&&v!=a)b=v;else{a=v;b=null}}
   pintar();if(p=='nivel')d.scrollTop=0};
  document.body.append(d);pintar();
 }
@@ -1290,8 +1294,13 @@ async function pensar(t,k){
  if(/^\s*busca\s+/i.test(t))return internet(t);
  t=String(t).replace(/^(\s*)h+o+l+[ai]+(?![\p{L}])/iu,'$1hola');
  const r0=rapido(t);if(r0)return r0;
+ const del=t.match(/^\s*(?:borra|borrar|elimina|eliminar|quita|quitar)\s+(?:los\s+|el\s+)?puestos?\s+([\d\s,\/y]+)$/i);
+ if(del){if(!admin)return 'Solo un admin puede eliminar niveles.';abrirPanel('borrar',del[1].match(/\d+/g).map(Number));return 'Revisa los niveles marcados y confirma en el panel. Todavía no borré nada.'}
  if(/(borr|elimin|vac[ií])/i.test(t)&&/tod[oa]s?(\s|$)/i.test(t))return 'No borré nada. Para vaciar la lista elegida escribe: borrar toda la lista (solo el owner, y pide confirmación).';
  if(zModo=='charla')return charlar(t);
+ // Preguntas generales: directo a las wikis si no nombran un nivel o jugador de la página
+ if(/^\s*[¿]?\s*(qu[eé]\s+(es|son|fue)|qui[eé]n\s+(es|fue)|sabes\s+(de|sobre)|informaci[oó]n\s+(de|sobre))(?=\s)/i.test(t)&&!/regla|zumi/i.test(t)&&
+    ![...Object.keys(L).flatMap(k=>D[k].map(n=>n.nombre)),...jugadores(RK.chapel).map(j=>j.nom),...jugadores(RK.main).map(j=>j.nom)].some(n=>menciona(t,n)))return wikis(t);
  const o=normalizar(t);
  const {tipo}=clasificarIntencion(t,o);
  if(tipo!='accion'&&leccion(t))return leccion(t);
