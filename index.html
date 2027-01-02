@@ -766,6 +766,7 @@ function planBot(niveles,texto){
  const l=[...niveles];
  const buscar=t=>{const c=clave(t);if(!c)throw new Error('Falta el nombre de un nivel.');
   let r=l.filter(n=>clave(n.nombre)==c);if(!r.length)r=l.filter(n=>clave(n.nombre).includes(c));
+  if(!r.length&&/^a\s+/i.test(t.trim()))return buscar(t.trim().replace(/^a\s+/i,''));
   if(r.length!=1)throw new Error((r.length?'Hay varios niveles que coinciden con "':'No encontré el nivel "')+t.trim()+'".');return r[0]};
  const mover=(n,p)=>{if(p<1||p>l.length)throw new Error('El puesto '+p+' no existe en esta lista.');l.splice(l.indexOf(n),1);l.splice(p-1,0,n)};
  const lineas=texto.split('\n').map(x=>x.trim()).filter(Boolean);
@@ -792,8 +793,10 @@ const barras=n=>String(n.links||'').split('\n').map(x=>{const m=x.match(/^(.*?)\
  return `<a href="${e(m[2])}" target="_blank" rel="noopener" style="display:block;margin:6px 0;padding:10px 12px;border-radius:8px;background:#222;color:#fff;text-decoration:none">${e(m[1].trim()||'Victor')} · ${red} ↗</a>`}).join('');
 // ===== ZUMI PARA USUARIOS (solo lee; la charla no se guarda) =====
 const charla=[{bot:true,t:'¡Hola! Soy Zumi. Pregúntame por un nivel, un jugador, el top o las reglas.'}];
+const palabras=t=>' '+String(t).split(/[^\p{L}\p{N}]+/u).map(clave).filter(Boolean).join(' ')+' ';
+const menciona=(t,n)=>!!clave(n)&&palabras(t).includes(palabras(n));
 function responder(q){const c=clave(q),todos=Object.keys(L).flatMap(k=>orden(k).map((n,i)=>({k,n,i})));
- const niv=todos.filter(x=>clave(x.n.nombre)&&c.includes(clave(x.n.nombre))).sort((a,b)=>clave(b.n.nombre).length-clave(a.n.nombre).length)[0];
+ const niv=todos.filter(x=>menciona(q,x.n.nombre)).sort((a,b)=>clave(b.n.nombre).length-clave(a.n.nombre).length)[0];
  if(niv){const{k,n,i}=niv;return `${n.nombre} es el #${i+1} de ${L[k]}. Vale ${pts(k,i)} puntos.${k=='pasados'?'':` Creador: ${n.creador||'sin poner'}. Verificador: ${n.verificador||'sin poner'}.`} Victors: ${n.victors||'ninguno'}.`}
  const j=[...jugadores(RK.chapel).map(x=>[x,'Chapel y Challenge']),...jugadores(RK.main).map(x=>[x,'Main'])].filter(([x])=>c.includes(clave(x.nom)));
  if(j.length)return j.map(([x,l])=>`${x.nom} tiene ${x.p} puntos en ${l}. Niveles: ${x.h.join(', ')}.`).join('\n');
@@ -867,7 +870,9 @@ async function extra(o,k){const lineas=o.split('\n').map(x=>x.trim()).filter(Boo
  if(m=o.match(/^agrega victor\s+(.+?)\s+a\s+(.+)$/i))return cambiar(m[2],'victors',m[1]);
  return null}
 let zPend=null;
-async function pensar(t,k){if(/^no[.!]?$/i.test(t))return 'Vale, no cambié nada.';
+const VERSION='1.2.5';
+async function pensar(t,k){if(/versi[oó]n/i.test(t))return 'Mi versión actual es la '+VERSION+'.';
+ if(/^no[.!]?$/i.test(t))return 'Vale, no cambié nada.';
  let fallo='';
  if(admin&&uid)try{const datos=Object.keys(L).map(x=>L[x]+':\n'+orden(x).map((n,i)=>`${i+1}. ${n.nombre} | creador ${n.creador||'-'} | verificador ${n.verificador||'-'} | victors ${n.victors||'-'} | ${pts(x,i)} pts`).join('\n')).join('\n');
   const{data,error}=await sb.functions.invoke('bright-task',{body:{texto:t,contexto:`Lista elegida: ${L[k]}\n${datos}\nReglas:\n${reglas}`}});
@@ -893,7 +898,7 @@ let zTxt='',zMenu=false,zMover=false,zAntes='niveles';
 function pintarZumi(){let d=$('#zchat');if(tab!='zumi'){d?.remove();return}
  if(!d){d=document.createElement('div');d.id='zchat';d.style.cssText='position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;background:#0b141a;color:#fff';document.body.append(d)}
  const foco=document.activeElement?.id=='z_txt',op=(a,t,k='')=>`<button data-z="${a}" data-k="${k}">${t}</button>`;
- d.innerHTML=`<div style="display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;background:#202c33">${op('salir','←')}<img src="${BOT_IMG}" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:top"><div style="flex:1"><b>Zumi</b><br><small>${zMover?'Mover puestos: '+L[admK]:'Preguntas sobre la lista'}</small></div>${op('menu','⋮')}</div>
+ d.innerHTML=`<div style="display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;background:#202c33">${op('salir','←')}<img src="${BOT_IMG}" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:top"><div style="flex:1"><b>Zumi</b><br><small>${zMover?'Mover puestos: '+L[admK]:'Preguntas sobre la lista · 1.2.5'}</small></div>${op('menu','⋮')}</div>
  ${zMenu?`<div style="display:flex;flex-direction:column;gap:4px;padding:8px;background:#233138">${admin?op('modo',zMover?'Volver a preguntas':'Mover puestos')+(zMover?Object.entries(L).map(([k,t])=>op('lista',(k==admK?'✓ ':'')+t,k)).join(''):''):''}${op('voz','Voz: '+(botVoz?'activada':'silenciada'))}${op('borrar','Vaciar chat')}</div>`:''}
  <div id="z_msgs" style="flex:1;overflow:auto;padding:10px">${charla.map(m=>globo(m)).join('')}</div>
  ${barra()}<div style="display:flex;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))"><textarea id="z_txt" rows="${zMover||zTxt.includes('\n')?3:1}" placeholder="${zMover?'sube Nombre al 3':'Mensaje'}" style="flex:1">${e(zTxt)}</textarea>${op('enviar','➤')}</div>`;
@@ -920,8 +925,8 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('#zchat b
      const l=sirve(k)?k:posibles.length==1?posibles[0]:k;
      const c=await ejecutarBot(l,o);await refrescar();r=c?`${listo()} Cambié ${c} puestos en ${L[l]}.`:`Ya estaban en ese orden en ${L[l]}.`}}
    else r=await pensar(t,k)}
-  catch(x){r='No pude hacerlo. '+x.message;zTxt=t}
-  const fotos=Object.keys(L).flatMap(x=>D[x]).filter(n=>(n.img||n.banner)&&clave(n.nombre)&&clave(r).includes(clave(n.nombre))).sort((a,b)=>b.nombre.length-a.nombre.length).slice(0,2).flatMap(n=>[n.img,n.banner].filter(Boolean));
+  catch(x){r=/^(No entendí|No encontré)/.test(x.message)&&admin?await pensar(t,k):'No pude hacerlo. '+x.message}
+  const fotos=Object.keys(L).flatMap(x=>D[x]).filter(n=>(n.img||n.banner)&&menciona(r,n.nombre)&&!/^(En las reglas|No pude)/.test(r)).sort((a,b)=>b.nombre.length-a.nombre.length).slice(0,2).flatMap(n=>[n.img,n.banner].filter(Boolean));
   charla.push({bot:true,t:r,fotos});charla.splice(1,Math.max(0,charla.length-20));botOcupado=false;if(botVoz)hablar(r)}
  pintarZumi()});
 // ===== 9. BOTONES (guardar, editar, borrar) =====
