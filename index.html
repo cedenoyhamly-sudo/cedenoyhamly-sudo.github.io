@@ -843,7 +843,8 @@ function charlar(t){const c=clave(t);
 const NUMS={un:1,uno:1,dos:2,tres:3,cuatro:4,cinco:5,diez:10,quince:15,veinte:20,treinta:30,cincuenta:50,cien:100};
 function normalizar(t){return t.trim().split('\n').map(x=>x.trim()
  .replace(/^(?:oye\s+)?(?:zumi[,:]?\s+)?/i,'').replace(/^(?:por favor,?\s+|puedes\s+|podr[ií]as\s+|quiero que\s+|necesito que\s+)+/i,'').replace(/,?\s*por favor|[.!?¿¡]+$|^[¿¡]/gi,'')
- .replace(/^(?:s[uú]beme|s[uú]be|subir)\s/i,'sube ').replace(/^(?:b[aá]jame|b[aá]ja|bajar)\s/i,'baja ').replace(/^(?:coloca|colocar|manda|mandar|poner|ponme|pon|mover|muevas?)\s/i,'mueve ')
+ .replace(/^(?:s[uú]beme|s[uú]be|subir)\s/i,'sube ').replace(/^(?:b[aá]jame|b[aá]ja|bajar)\s/i,'baja ') .replace(/^(?:posiciona|posicionar|ubica|ubicar|pone)\s+(?:a\s+)?/i,'mueve ').replace(/\s+(?:como|en el|al|a)\s+(?:el\s+)?(?:top|puesto)\s*#?(\d+)$/i,' al $1')
+ .replace(/^(?:coloca|colocar|manda|mandar|poner|ponme|pon|mover|muevas?)\s/i,'mueve ')
  .replace(/^(?:crees|créame|creame|hazme|haz|añade|crear|crea)\s+(\S+)\s+(?:puestos?|niveles?)/i,(_,n)=>'crear '+(NUMS[n.toLowerCase()]||n)+' puestos')
  .replace(/\s+(?:de primero|al primero|al primer puesto|al inicio|arriba del todo)$/i,' al 1')).join('\n')}
 const esExtra=/^(crear|renombra|creador|verificador|video|descripci[oó]n|agrega victor)/i;
@@ -867,11 +868,13 @@ async function extra(o,k){const lineas=o.split('\n').map(x=>x.trim()).filter(Boo
  return null}
 let zPend=null;
 async function pensar(t,k){if(/^no[.!]?$/i.test(t))return 'Vale, no cambié nada.';
+ let fallo='';
  if(admin&&uid)try{const datos=Object.keys(L).map(x=>L[x]+':\n'+orden(x).map((n,i)=>`${i+1}. ${n.nombre} | creador ${n.creador||'-'} | verificador ${n.verificador||'-'} | victors ${n.victors||'-'} | ${pts(x,i)} pts`).join('\n')).join('\n');
   const{data,error}=await sb.functions.invoke('bright-task',{body:{texto:t,contexto:`Lista elegida: ${L[k]}\n${datos}\nReglas:\n${reglas}`}});
   if(!error&&data){if(admin&&data.orden){zPend={orden:data.orden,k};return `Voy a hacer esto en ${L[k]}:\n${data.orden}\n\n¿Confirmas? Responde "sí" o "no".`}
-   if(data.respuesta)return data.respuesta}}catch{}
- return charlar(t)||responder(t)}
+   if(data.respuesta)return data.respuesta}
+  if(error){let d='';try{d=(await error.context.json()).error}catch{}fallo=`\n\n(La IA falló: ${error.context?.status||''} ${d||error.message})`}}catch(x){fallo=`\n\n(La IA falló: ${x.message})`}
+ return (charlar(t)||responder(t))+fallo}
 function subirFotos(){if(!admin||botOcupado)return;const k=admK,escrito=zTxt.split('\n').map(x=>x.trim()).filter(Boolean);
  const f=document.createElement('input');f.type='file';f.accept='image/*';f.multiple=true;
  f.onchange=async()=>{const fotos=[...f.files];if(!fotos.length)return;botOcupado=true;let r;
