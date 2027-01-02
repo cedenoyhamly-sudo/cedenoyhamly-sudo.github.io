@@ -864,7 +864,10 @@ function responder(q){const c=clave(q),todos=Object.keys(L).flatMap(k=>orden(k).
   if(scored.length)return 'En las reglas dice:\n'+scored.slice(0,6).map(x=>x.l).join('\n');}
  if(c.includes('regla'))return 'Las reglas completas están en la pestaña Reglas.';
  return 'No encontré eso. Prueba preguntando por un nivel, un jugador, "top", "ayuda", "postular" o una palabra clave de las reglas.'}
-const globo=(m,extra='')=>`<div style="margin:8px 0;text-align:${m.bot?'left':'right'}"><span style="display:inline-block;max-width:85%;text-align:left;padding:8px 12px;border-radius:12px;background:${m.bot?'#222':'#0d4373'};color:#fff;white-space:pre-wrap">${e(m.t)}${(m.fotos||[]).map(u=>`<img src="${e(u)}" alt="" style="display:block;max-width:100%;margin-top:6px;border-radius:8px">`).join('')}</span>${extra}</div>`;
+// --- Bolitas de fuente bajo las respuestas de internet ---
+const fuentes=t=>{const h=[[/(^|\n)(Según )?Wikipedia \(/,'W','Wikipedia','#fff','#000'],[/(^|\n)Wiki de GD,/,'GD','Wiki de GD','#ffb300','#000']].filter(f=>f[0].test(t))
+ .map(([,letra,nombre,fondo,color])=>`<span title="${nombre}" style="display:inline-flex;align-items:center;gap:5px;margin:4px 8px 0 0;font-size:12px"><span style="display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:${fondo};color:${color};font:bold 12px serif">${letra}</span>${nombre}</span>`).join('');return h?`<div>${h}</div>`:''};
+const globo=(m,extra='')=>`<div style="margin:8px 0;text-align:${m.bot?'left':'right'}"><span style="display:inline-block;max-width:85%;text-align:left;padding:8px 12px;border-radius:12px;background:${m.bot?'#222':'#0d4373'};color:#fff;white-space:pre-wrap">${e(m.t)}${(m.fotos||[]).map(u=>`<img src="${e(u)}" alt="" style="display:block;max-width:100%;margin-top:6px;border-radius:8px">`).join('')}</span>${extra}${m.bot?fuentes(m.t):''}</div>`;
 // ===== SALUDO =====
 let saludo='';
 function saludar(){let antes=0;try{antes=+localStorage.getItem('gc_visita')||0;localStorage.setItem('gc_visita',Date.now())}catch{}
@@ -1218,10 +1221,11 @@ async function internet(t){
 }
 
 // --- Apartados para todos: Preguntas (página + wikis) y Charla ---
-let zModo='preguntas';
+let zModo='preguntas',zUltima='';
 const WIKI_GD='https://geometry-dash.fandom.com/api.php?origin=*&format=json&action=query&list=search&srlimit=1&srsearch=';
 async function wikis(t){
- const q=t.replace(/[¿?¡!]/g,' ').replace(/(^|\s)(zumi|qu[eé]|qui[eé]n(es)?|cu[aá]l(es)?|c[oó]mo|es|son|fue|sabes|dime|sobre|acerca|de|del|el|la|los|las|un|una|busca)(?=\s|$)/giu,' ').replace(/\s+/g,' ').trim();
+ zUltima=t;
+ const q=t.replace(/[¿?¡!]/g,' ').replace(/(^|\s)(zumi|nivel|qu[eé]|qui[eé]n(es)?|cu[aá]l(es)?|c[oó]mo|es|son|fue|sabes|dime|sobre|acerca|de|del|el|la|los|las|un|una|busca)(?=\s|$)/giu,' ').replace(/\s+/g,' ').trim();
  if(q.length<3)return 'Dime un poco más sobre lo que quieres saber.';
  cargando('Consultando Wikipedia y la wiki de GD');
  const leer=async u=>{try{return await(await fetch(u+encodeURIComponent(q),{signal:AbortSignal.timeout(8000)})).json()}catch{return null}};
@@ -1291,7 +1295,9 @@ function abrirPanel(c0='mover',nums=[]){if(!admin)return;
 let zPend=null;
 async function pensar(t,k){
  cargando('Zumi está escribiendo');await new Promise(r=>setTimeout(r,500));
- if(/^\s*busca\s+/i.test(t))return internet(t);
+ if(/^\s*b[uú]sca(lo|la)?\s+(en\s+)?(la\s+)?(wiki(pedia)?|internet)\s*$/i.test(t))return zUltima?wikis(zUltima):'Dime qué quieres que busque, por ejemplo: busca Thinking Space';
+ if(/^\s*b[uú]sca\s+/i.test(t))return internet(t.replace(/^\s*b[uú]sca\s+/i,'busca '));
+ zUltima=t;
  t=String(t).replace(/^(\s*)h+o+l+[ai]+(?![\p{L}])/iu,'$1hola');
  const r0=rapido(t);if(r0)return r0;
  const del=t.match(/^\s*(?:borra|borrar|elimina|eliminar|quita|quitar)\s+(?:los\s+|el\s+)?puestos?\s+([\d\s,\/y]+)$/i);
@@ -1402,11 +1408,9 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('#zchat b
     const {tipo,pregunta}=clasificarIntencion(t,o);
     if(tipo=='ambiguo'){
      r=pregunta;
-    }else if(tipo=='chat'){
-     r=responderChat(t);
-    }else if(tipo=='consulta'){
-     r=responderConsulta(t,k);
-    }else if(tipo=='accion'){
+    }else if(tipo!='accion'){
+     r=await pensar(t,k);
+    }else{
      const bm=o.match(esBorradoMasivo);
      if(bm){
       exigirPermiso('owner','vaciar toda una lista');
@@ -1432,7 +1436,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('#zchat b
       const l=sirve(k)?k:posibles.length==1?posibles[0]:k;
       const c=await ejecutarBot(l,o);await refrescar();r=c?`${listo()} Cambié ${c} puestos en ${L[l]}.`:`Ya estaban en ese orden en ${L[l]}.`;
      }else{
-      r=responderConsulta(t,k);
+      r=await pensar(t,k);
      }
     }
    }
