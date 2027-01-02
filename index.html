@@ -1003,7 +1003,7 @@ function clasificarIntencion(textoOriginal,o){
 var ENTRENO={
  chat:/^(gracias|muchasgracias|chao|adios|nosvemos|quetal|comoestas|queeres|quien(es)?eres|eresuna?ia|queeszumi|comotellamas|version|memoria|quehasaprendido|jaja+|ok|vale)$/,
  ayuda:/^(ayuda|ayudame|help|quehaces|quepuedeshacer|comofuncionas|comoteuso|necesitoayuda)$/,
- analisis:/(analiza|analisis|compara|versus|diferenciaentre|quienesmejor|cualesmasdificil|estadisticas|resumen|cuantosniveles)/
+ analisis:/(.vs.|analiza|analisis|compara|versus|diferenciaentre|quienesmejor|cualesmasdificil|estadisticas|resumen|cuantosniveles)/
 };
 function sinSaludo(t){return String(t).replace(/^\s*(hola|holi|buenas(\s+(tardes|noches))?|buenos\s+d[ií]as|hey|saludos)(?![\p{L}])(\s+zumi(?![\p{L}]))?[\s,.!¡¿?]*/iu,'')}
 
@@ -1173,12 +1173,60 @@ const CHARLA=[
 ];
 const conversar=t=>{const c=clave(sinSaludo(t)),f=CHARLA.find(([m])=>m.split('|').some(x=>clave(x)==c));return f&&azar(f[1])};
 
+// --- Arreglos: cuentas, recomendaciones, órdenes incompletas y alias ---
+delete zMem.alias.alias;
+function rapido(t){
+ const m=t.match(/^\s*(?:cu[aá]nto\s+es\s+)?(-?\d+(?:[.,]\d+)?)\s*([-+*x×\/÷])\s*(-?\d+(?:[.,]\d+)?)\s*[=?]*\s*$/i);
+ if(m){const a=+m[1].replace(',','.'),b=+m[3].replace(',','.'),o=m[2].toLowerCase();
+  if((o=='/'||o=='÷')&&!b)return 'No se puede dividir entre cero.';
+  return String(+(o=='+'?a+b:o=='-'?a-b:o=='/'||o=='÷'?a/b:a*b).toFixed(6))}
+ if(/recomi[eé]nda/i.test(t)){const l=orden('pasados').slice(-5);
+  return l.length?`Prueba con ${azar(l).nombre}, está entre los últimos puestos de ${L.pasados}.`:'Todavía no hay niveles en esa lista.'}
+ if(/^\s*aprende:\s*alias\s*=/i.test(t))return 'Cambia la palabra "alias" por el apodo. Ejemplo: aprende: bloo = Bloodbath';
+}
+
+// --- Respuestas a medida: contesta solo lo preguntado y recuerda el último nivel ---
+let ultimo=null;
+function aMedida(t){
+ const hit=Object.keys(L).flatMap(k=>orden(k).map((n,i)=>({k,n,i}))).filter(x=>menciona(t,x.n.nombre)).sort((a,b)=>b.n.nombre.length-a.n.nombre.length)[0];
+ if(hit)ultimo={k:hit.k,id:hit.n.id};
+ if(!ultimo||/(compara|(^|\s)vs(\s|$))/i.test(t))return;
+ const i=orden(ultimo.k).findIndex(x=>x.id==ultimo.id),n=orden(ultimo.k)[i];if(!n)return;
+ const q=' '+t.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/g,' ')+' ',r=[];
+ if(/ id /.test(q))r.push(`El ID de ${n.nombre} es ${n.idgd||'desconocido, no está registrado'}.`);
+ if(/ (creador|creo|hizo) /.test(q))r.push(`Creador de ${n.nombre}: ${n.creador||'no está registrado'}.`);
+ if(/ (verificador|verifico) /.test(q))r.push(`Verificador de ${n.nombre}: ${n.verificador||'no está registrado'}.`);
+ if(/ (victors|quien(es)? (lo )?(paso|pasaron|completo|completaron)) /.test(q))r.push(lista(n.victors).length?`${n.nombre} lo han pasado: ${lista(n.victors).join(', ')}.`:`Nadie figura como victor de ${n.nombre}.`);
+ if(/ (puntos|vale) /.test(q))r.push(`${n.nombre} vale ${pts(ultimo.k,i)} puntos.`);
+ if(/ (puesto|posicion|top) /.test(q)&&(hit||!/ top /.test(q)))r.push(`${n.nombre} está en el #${i+1} de ${L[ultimo.k]}.`);
+ return r.join(' ')||undefined;
+}
+
+// --- Internet: "busca algo" (Wikipedia) o "busca ID" (GDBrowser) ---
+const API_WIKI='https://es.wikipedia.org/w/api.php?origin=*&format=json&action=query&generator=search&gsrlimit=1&prop=extracts&exintro&explaintext&exsentences=2&gsrsearch=';
+const API_GD='https://gdbrowser.com/api/level/';
+async function internet(t){
+ const q=t.replace(/^\s*busca\s+/i,'').trim();
+ try{
+  if(/^\d+$/.test(q)){const d=await(await fetch(API_GD+q)).json();
+   return d.name?`${d.name}, de ${d.author}. Dificultad: ${d.difficulty}.`:'No encontré un nivel con ese ID.'}
+  const d=await(await fetch(API_WIKI+encodeURIComponent(q))).json();
+  const w=Object.values(d.query?.pages||{})[0];
+  return w?`Según Wikipedia (${w.title}): ${w.extract}`:'No encontré nada.';
+ }catch{return 'No pude obtener ese dato de internet.'}
+}
+
 let zPend=null;
 async function pensar(t,k){
+ if(/^\s*busca\s+/i.test(t))return internet(t);
+ t=String(t).replace(/^(\s*)h+o+l+[ai]+(?![\p{L}])/iu,'$1hola');
+ const r0=rapido(t);if(r0)return r0;
  const o=normalizar(t);
  const {tipo}=clasificarIntencion(t,o);
  if(tipo!='accion'&&leccion(t))return leccion(t);
  if(tipo!='accion'&&conversar(t))return conversar(t);
+ if(tipo!='accion'&&/^(sube|baja|mueve|pon|p[aá]sa)/i.test(o))return 'No hice ningún cambio. Escribe una sola orden con el nombre real, por ejemplo: sube Bloodbath al puesto 1';
+ if(tipo!='accion'){const r1=aMedida(t);if(r1)return r1}
  if(tipo=='chat')return responderChat(t);
  if(tipo=='ayuda')return responderAyuda();
  if(tipo=='analisis')return responderAnalisis(t);
