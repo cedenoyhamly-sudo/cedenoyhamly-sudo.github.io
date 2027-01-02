@@ -891,10 +891,10 @@ function hablar(t){if(!('speechSynthesis' in window))return;speechSynthesis.canc
  const u=new SpeechSynthesisUtterance(t),es=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('es'));
  const v=es.find(v=>/female|mujer|paulina|monica|mónica|helena|sabina|elvira|dalia|laura|paloma/i.test(v.name))||es[0];
  if(v)u.voice=v;u.lang=v?.lang||'es-ES';u.pitch=1.7;u.rate=1.08;speechSynthesis.speak(u)}
-// ===== ZUMI 2.0: ARQUITECTURA HÍBRIDA (20% LOCAL / 80% IA) + MEMORIA + ROLES ESTRICTOS =====
+// ===== ZUMI 2.1: ENRUTADOR DE INTENCIONES + VERDAD DE DATOS + ACCIONES CON CONFIRMACIÓN =====
 const azar=a=>a[Math.floor(Math.random()*a.length)];
 const listo=()=>azar(['¡Listo, senpai!','¡Hecho!','Misión cumplida UwU.','¡Ya quedó!','Todo en orden, jefe.']);
-const VERSION='2.0.0-hyb';
+const VERSION='2.1.0-router';
 
 // --- Memoria y aprendizaje continuo (se guarda en localStorage por cada interacción) ---
 const Z_MEM_KEY='zumi_memoria_v1';
@@ -942,7 +942,7 @@ function buscarNivelGlobal(ref,listaPreferida=admK){
  return null;
 }
 
-// --- Normalización determinista (20% código local) ---
+// --- Normalización determinista ---
 const NUMS={un:1,uno:1,dos:2,tres:3,cuatro:4,cinco:5,diez:10,quince:15,veinte:20,treinta:30,cincuenta:50,cien:100};
 function normalizar(t){return aplicarAlias(t).trim().split('\n').map(x=>x.trim()
  .replace(/^(?:oye\s+)?(?:zumi\s*(?:ai)?[,:]?\s+)?/i,'')
@@ -959,6 +959,49 @@ function normalizar(t){return aplicarAlias(t).trim().split('\n').map(x=>x.trim()
  .replace(/\s+(?:de [uú]ltimo|al [uú]ltimo|al [uú]ltimo puesto|al final|abajo del todo)$/i,' al final')).join('\n')}
 
 const esExtra=/^(aprende|olvidar\s+alias|crear|renombra|creador|verificador|video|descripci[oó]n|desc|idgd|id|etiqueta|agrega victor|borra nivel|elimina nivel|edita reglas|cambia reglas|edita puntos|unir nombres)/i;
+const esBorradoMasivo=/^(?:borra|borrar|elimina|eliminar|vac[ií]a|vaciar|limpia|limpiar)\s+(?:toda?\s+la\s+lista|todos?\s+los?\s+(?:puestos|niveles))(?:\s+(?:de|en)\s+(.+))?$/i;
+const esMover=/^(sube|baja|mueve|pon|intercambia|cambia|ordenar)(?![a-záéíóú])/i;
+
+function detectarListaEnTexto(txt,defK=admK){
+ const c=clave(txt||'');
+ if(c.includes('challenge')||c.includes('gcm')||c.includes('gc'))return 'challenges';
+ if(c.includes('main')||c.includes('extreme')||c.includes('pasados'))return 'pasados';
+ if(c.includes('chapel'))return 'niveles';
+ return defK;
+}
+
+// --- 2. Clasificador de intención: chat | consulta | accion | ambiguo ---
+function clasificarIntencion(textoOriginal,o){
+ const t=textoOriginal.trim();
+ const c=clave(t);
+
+ // Ambiguo: órdenes con pronombres sin sujeto o sin destino claro
+ if(/^(?:b[oó]rralo|elim[ií]nalo|mu[eé]velo|c[aá]mbialo|s[uú]belo|b[aá]jalo|ponlo|ren[oó]mbralo|qu[ií]talo)(?:\s|$)/i.test(t)){
+  return {tipo:'ambiguo',pregunta:'¿Qué nivel o puesto exacto quieres modificar y en qué lista?'};
+ }
+ if(/^(?:mueve|sube|baja|pon)\s+(?:este|ese|aquel|el nivel|un nivel)\s*$/i.test(o)){
+  return {tipo:'ambiguo',pregunta:'¿Cuál es el nombre del nivel y a qué puesto quieres moverlo?'};
+ }
+ if(/^(?:borra|elimina)\s*$/i.test(o)){
+  return {tipo:'ambiguo',pregunta:'¿Qué nivel o lista quieres borrar?'};
+ }
+
+ // Acción: borrado masivo, extra o comandos de orden/movimiento
+ if(esBorradoMasivo.test(o)||esExtra.test(o)||zMover||esMover.test(o)){
+  return {tipo:'accion'};
+ }
+
+ // Chat: saludos, despedidas, preguntas sobre Zumi o conversación general (NO inyecta listas ni reglas)
+ if(/^(hola|holi|buenas|hey|saludos|que\s*tal|buenos\s*d[ií]as|buenas\s*tardes|buenas\s*noches)/i.test(t)||
+    c.includes('gracias')||c.includes('chao')||c.includes('adios')||c.includes('nosvemos')||
+    /^(qu[eé]\s+eres|eres\s+(una?\s+)?ia|qu[eé]\s+es\s+zumi|qui[eé]n\s+eres|c[oó]mo\s+est[aá]s|c[oó]mo\s+te\s+llamas|versi[oó]n)/i.test(t)||
+    c.includes('ayuda')||c.includes('quehaces')||c.includes('puedeshacer')||c.includes('memoria')||c.includes('quehasaprendido')){
+  return {tipo:'chat'};
+ }
+
+ // Consulta: pide datos reales de niveles, jugadores, top, reglas o postular
+ return {tipo:'consulta'};
+}
 
 // --- Ejecución local determinista (edita TODAS las listas y páginas según rol) ---
 async function extra(o,k){
@@ -1054,28 +1097,48 @@ async function extra(o,k){
  return null;
 }
 
-// --- Capa 80% IA (preparada para conectar LLM externo con contexto + memoria aprendida) ---
-async function zumiIAFallback(t,k){
- if(/versi[oó]n/i.test(t))return `Zumi ${VERSION} · Arquitectura híbrida (20% local / 80% IA) · Rol actual: ${rolActual()} · Consultas aprendidas: ${zMem.consultas}.`;
- if(/^no[.!]?$/i.test(t))return 'Vale, no cambié nada.';
+// --- Capa CHAT (100% conversacional, sin forzar listas ni reglas) ---
+function responderChat(t){
+ if(/versi[oó]n/i.test(t))return `Zumi ${VERSION} · Enrutador de intenciones (Chat / Consulta / Acción) · Rol actual: ${rolActual()} · Consultas registradas: ${zMem.consultas}.`;
  const c=clave(t);
- if(/^(hola|holi|buenas|hey)/.test(c))return azar(['¡Hola! ¿Qué revisamos hoy?','¡Holi! Ya tengo cargadas las listas y mi memoria.','¡Hola, senpai! ¿En qué te ayudo?']);
+ if(/^(hola|holi|buenas|hey|saludos|quetal|buenosdias|buenastardes|buenasnoches)/.test(c))
+  return azar(['¡Hola! ¿Qué tal?','¡Holi! ¿En qué te ayudo hoy?','¡Hola, senpai! Aquí estoy si necesitas conversar o revisar algo de la página.']);
  if(c.includes('gracias'))return azar(['¡De nada!','Para eso estoy UwU.','¡Cuando quieras!']);
+ if(c.includes('chao')||c.includes('adios')||c.includes('nosvemos'))return azar(['¡Hasta luego!','¡Nos vemos pronto!']);
+ if(/^(qu[eé]\s+eres|eres\s+(una?\s+)?ia|qu[eé]\s+es\s+zumi|qui[eé]n\s+eres|c[oó]mo\s+te\s+llamas)/i.test(t))
+  return 'Soy Zumi, el asistente de Glass Chapel List. Puedo conversar contigo, consultar datos reales de las listas/jugadores/reglas y, si eres mod u owner, ayudarte a editar puestos con validación.';
+ if(/c[oó]mo\s+est[aá]s/i.test(t))return '¡Todo bien por aquí! Listo para ayudarte.';
  if(c.includes('memoria')||c.includes('quehasaprendido')){
   const al=Object.entries(zMem.alias).map(([a,b])=>`• ${a} → ${b}`).join('\n')||'Sin alias guardados todavía.';
   return `Memoria de Zumi:\n• Interacciones registradas: ${zMem.consultas}\n• Alias aprendidos:\n${al}\n(Usa "aprende: alias = valor" para enseñarme más)`;
  }
- // Búsqueda inteligente por ID o nombre con descripción completa
+ if(c.includes('ayuda')||c.includes('quehaces')||c.includes('puedeshacer'))
+  return 'Puedes:\n• Conversar libremente conmigo.\n• Consultar niveles, jugadores, el top 5 o las reglas (solo uso datos reales registrados en la página).\n• Si eres mod u owner, pedirme crear, mover, renombrar o editar niveles (las acciones masivas o destructivas piden confirmación).';
+ return azar(['Entiendo. ¿Quieres que revise algún dato de la página o seguimos charlando?','¡Claro! Cuéntame más o dime si necesitas consultar algo específico.']);
+}
+
+// --- Capa CONSULTA (100% verdad de datos desde D, cfg y reglas; guardrails anti-invención) ---
+function responderConsulta(t,k){
+ // Búsqueda estricta por ID o nombre en datos reales
  const hit=buscarNivelGlobal(t,k);
  if(hit){
   const{k:lk,n,i}=hit;
-  return `${n.nombre} (#${i+1} en ${L[lk]}) · ${pts(lk,i)} pts\n• ID: ${n.idgd||'sin poner'}\n• Desc: ${n.desc||'sin descripción'}${lk=='pasados'?'':`\n• Creador: ${n.creador||'sin poner'} · Verificador: ${n.verificador||'sin poner'}`}\n• Victors: ${n.victors||'ninguno'}`;
+  return `${n.nombre} (#${i+1} en ${L[lk]}) · ${pts(lk,i)} pts\n• ID: ${n.idgd||'No registrado'}\n• Descripción: ${n.desc||'No registrada'}${lk=='pasados'?'':`\n• Creador: ${n.creador||'No registrado'} · Verificador: ${n.verificador||'No registrado'} (${ptsVer(lk,i)} pts por verificar)`}\n• Victors: ${n.victors||'Ninguno registrado'}`;
  }
- return responder(t);
+ const res=responder(t);
+ if(/^No encontr[eé]/i.test(res)){
+  return 'Ese dato no figura registrado en la página actual. Si buscas un nivel, jugador o regla específica, verifica el nombre o ID.';
+ }
+ return res;
 }
 
 let zPend=null;
-async function pensar(t,k){return zumiIAFallback(t,k)}
+async function pensar(t,k){
+ const o=normalizar(t);
+ const {tipo}=clasificarIntencion(t,o);
+ if(tipo=='chat')return responderChat(t);
+ return responderConsulta(t,k);
+}
 
 function subirFotos(){if(!admin||botOcupado)return;const k=admK,escrito=zTxt.split('\n').map(x=>x.trim()).filter(Boolean);
  const f=document.createElement('input');f.type='file';f.accept='image/*';f.multiple=true;
@@ -1122,7 +1185,7 @@ let zTxt='',zMenu=false,zMover=false,zAntes='niveles';
 function pintarZumi(){let d=$('#zchat');if(tab!='zumi'){d?.remove();return}
  if(!d){d=document.createElement('div');d.id='zchat';d.style.cssText='position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;background:#0b141a;color:#fff';document.body.append(d)}
  const foco=document.activeElement?.id=='z_txt',op=(a,t,k='')=>`<button data-z="${a}" data-k="${k}">${t}</button>`;
- d.innerHTML=`<div style="display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;background:#202c33">${op('salir','←')}<img src="${BOT_IMG}" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:top"><div style="flex:1"><b>Zumi</b><br><small>${zMover?'Mover puestos: '+L[admK]:`Zumi AI · 20/80 · ${rolActual()} · ${VERSION}`}</small></div>${op('menu','⋮')}</div>
+ d.innerHTML=`<div style="display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;background:#202c33">${op('salir','←')}<img src="${BOT_IMG}" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:top"><div style="flex:1"><b>Zumi</b><br><small>${zMover?'Mover puestos: '+L[admK]:`Zumi AI · Router · ${rolActual()} · ${VERSION}`}</small></div>${op('menu','⋮')}</div>
  ${zMenu?`<div style="display:flex;flex-direction:column;gap:4px;padding:8px;background:#233138">${admin?op('modo',zMover?'Volver a preguntas':'Mover puestos')+(zMover?Object.entries(L).map(([k,t])=>op('lista',(k==admK?'✓ ':'')+t,k)).join(''):''):''}${op('voz','Voz: '+(botVoz?'activada':'silenciada'))}${op('borrar','Vaciar chat')}</div>`:''}
  <div id="z_msgs" style="flex:1;overflow:auto;padding:10px">${charla.map(m=>globo(m)).join('')}</div>
  ${barra()}<div style="display:flex;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))"><textarea id="z_txt" rows="${zMover||zTxt.includes('\n')?3:1}" placeholder="${zMover?'sube Nombre al 3':'Mensaje o comando'}" style="flex:1">${e(zTxt)}</textarea>${op('enviar','➤')}</div>`;
@@ -1136,23 +1199,72 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('#zchat b
  if(a=='modo'){zMover=!zMover;zMenu=false}
  if(a=='lista'){admK=b.dataset.k;zMenu=false}
  if(a=='voz'){botVoz=!botVoz;if(!botVoz)window.speechSynthesis?.cancel()}
- if(a=='borrar'){charla.length=1;zMenu=false}
+ if(a=='borrar'){charla.length=1;zPend=null;zMenu=false}
  if(a=='enviar'){let t=zTxt.trim(),k=admK;if(!t||botOcupado)return;botOcupado=true;zTxt='';charla.push({bot:false,t});pintarZumi();let r;
-  try{if(zPend){const p=zPend;zPend=null;if(/^(s[ií]|dale|confirmo)[.!]?$/i.test(t)){t=p.orden;k=p.k}}
-   const o=normalizar(t);
-   if(esExtra.test(o)){
-    r=await extra(o,k);
-    if(!r)throw new Error('No entendí el comando.');
-   }else if(zMover||/^(sube|baja|mueve|pon|intercambia|cambia|ordenar)(?![a-záéíóú])/i.test(o)){
-    exigirPermiso('mod','mover o reordenar niveles');
-    const sirve=x=>{try{planBot(orden(x),o);return true}catch{return false}};
-    const posibles=[k,...Object.keys(L).filter(x=>x!=k)].filter(sirve);
-    const l=sirve(k)?k:posibles.length==1?posibles[0]:k;
-    const c=await ejecutarBot(l,o);await refrescar();r=c?`${listo()} Cambié ${c} puestos en ${L[l]}.`:`Ya estaban en ese orden en ${L[l]}.`;
-   }else r=await pensar(t,k);
-  }catch(x){r=/^(No entendí|No encontré)/.test(x.message)?await pensar(t,k):'No pude hacerlo. '+x.message}
+  try{
+   // 1. Manejo de confirmación explícita para acciones destructivas/masivas
+   if(zPend){
+    const p=zPend;zPend=null;
+    if(/^(s[ií]|dale|confirmo|hazlo|ok)[.!]?$/i.test(t)){
+     if(p.tipo=='vaciar_lista'){
+      exigirPermiso('owner','vaciar toda una lista');
+      const items=orden(p.k);
+      for(const item of items)await db.doc(p.k+'/'+item.id).delete();
+      await refrescar();
+      r=`${listo()} Se borraron todos los puestos (${items.length}) de ${L[p.k]}.`;
+     }else{
+      r=await extra(p.orden,p.k);
+     }
+    }else if(/^(no|cancelar|cancela|mejor no)[.!]?$/i.test(t)){
+     r='Vale, acción cancelada. No se modificó ningún dato.';
+    }else{
+     r='Acción pendiente cancelada. Si quieres ejecutarla, vuelve a pedirla y confirma con "sí".';
+    }
+   }else{
+    const o=normalizar(t);
+    const {tipo,pregunta}=clasificarIntencion(t,o);
+    if(tipo=='ambiguo'){
+     r=pregunta;
+    }else if(tipo=='chat'){
+     r=responderChat(t);
+    }else if(tipo=='consulta'){
+     r=responderConsulta(t,k);
+    }else if(tipo=='accion'){
+     const bm=o.match(esBorradoMasivo);
+     if(bm){
+      exigirPermiso('owner','vaciar toda una lista');
+      const targetK=detectarListaEnTexto(bm[1]||t,k);
+      const count=orden(targetK).length;
+      if(!count){
+       r=`${L[targetK]} ya está vacía. No hay puestos que borrar.`;
+      }else{
+       zPend={tipo:'vaciar_lista',k:targetK};
+       r=`⚠️ Confirmación requerida: vas a borrar TODOS los puestos (${count}) de ${L[targetK]}. Esto no se puede deshacer.\nResponde "sí" para confirmar o "no" para cancelar.`;
+      }
+     }else if(/^(?:edita|cambia)\s+reglas\b|^unir\s+nombres\b/i.test(o)){
+      exigirPermiso('owner','modificar reglas globales o unir nombres');
+      zPend={tipo:'extra',orden:o,k};
+      r=`⚠️ Confirmación requerida: vas a ejecutar una acción crítica (${o.split('\n')[0].slice(0,60)}).\nResponde "sí" para confirmar o "no" para cancelar.`;
+     }else if(esExtra.test(o)){
+      r=await extra(o,k);
+      if(!r)throw new Error('No entendí el comando.');
+     }else if(zMover||esMover.test(o)){
+      exigirPermiso('mod','mover o reordenar niveles');
+      const sirve=x=>{try{planBot(orden(x),o);return true}catch{return false}};
+      const posibles=[k,...Object.keys(L).filter(x=>x!=k)].filter(sirve);
+      const l=sirve(k)?k:posibles.length==1?posibles[0]:k;
+      const c=await ejecutarBot(l,o);await refrescar();r=c?`${listo()} Cambié ${c} puestos en ${L[l]}.`:`Ya estaban en ese orden en ${L[l]}.`;
+     }else{
+      r=responderConsulta(t,k);
+     }
+    }
+   }
+  }catch(x){
+   r=/^(No entendí|No encontré)/.test(x.message)?responderConsulta(t,k):'No pude hacerlo. '+x.message;
+  }
   aprenderDe(t,r,rolActual());
-  const fotos=Object.keys(L).flatMap(x=>D[x]).filter(n=>(n.img||n.banner)&&menciona(r,n.nombre)&&!/^(En las reglas|No pude)/.test(r)).sort((a,b)=>b.nombre.length-a.nombre.length).slice(0,2).flatMap(n=>[n.img,n.banner].filter(Boolean));
+  const esConsultaDatos=!/^(¡?Hola|¡?Holi|Entiendo|¡?Claro|¡?Hasta|¡?De nada|Para eso|Soy Zumi|⚠️|Vale, acción|Acción pendiente|No pude)/i.test(r);
+  const fotos=esConsultaDatos?Object.keys(L).flatMap(x=>D[x]).filter(n=>(n.img||n.banner)&&menciona(r,n.nombre)&&!/^(En las reglas|No pude|Ese dato no figura)/.test(r)).sort((a,b)=>b.nombre.length-a.nombre.length).slice(0,2).flatMap(n=>[n.img,n.banner].filter(Boolean)):[];
   charla.push({bot:true,t:r,fotos});charla.splice(1,Math.max(0,charla.length-20));botOcupado=false;if(botVoz)hablar(r)}
  pintarZumi()});
 // ===== 9. BOTONES (guardar, editar, borrar) =====
