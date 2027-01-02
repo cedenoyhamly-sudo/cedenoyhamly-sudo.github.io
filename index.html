@@ -776,6 +776,7 @@ function planBot(niveles,texto){
   if(new Set(nuevos).size!=nuevos.length)throw new Error('Hay un nivel repetido.');
   return[...nuevos,...l.filter(n=>!nuevos.includes(n))]}
  for(const x of lineas){let m;
+  if(m=x.match(/^(sube|baja)\s+(.+?)\s+(\d+)\s+puestos?$/i)){const n=buscar(m[2]);mover(n,Math.max(1,Math.min(l.length,l.indexOf(n)+1+(m[1].toLowerCase()=='sube'?-m[3]:+m[3]))));continue}
   if(m=x.match(/^(?:sube|baja|mueve|pon)\s+(.+?)\s+(?:al|en el|a)\s+(?:top|puesto)?\s*#?(\d+)$/i))mover(buscar(m[1]),+m[2]);
   else if(m=x.match(/^(?:intercambia|cambia)\s+(.+?)\s+(?:y|con)\s+(.+)$/i)){const a=buscar(m[1]),b=buscar(m[2]),i=l.indexOf(a),j=l.indexOf(b);l[i]=b;l[j]=a}
   else throw new Error('No entendí: "'+x+'".')}
@@ -802,7 +803,7 @@ function responder(q){const c=clave(q),todos=Object.keys(L).flatMap(k=>orden(k).
  if(hay.length)return 'En las reglas dice:\n'+hay.slice(0,6).join('\n');
  if(c.includes('regla'))return 'Las reglas completas están en la pestaña Reglas.';
  return 'No encontré eso. Prueba con el nombre de un nivel o jugador, "top" o una palabra de las reglas.'}
-const globo=(m,extra='')=>`<div style="margin:8px 0;text-align:${m.bot?'left':'right'}"><span style="display:inline-block;max-width:85%;text-align:left;padding:8px 12px;border-radius:12px;background:${m.bot?'#222':'#0d4373'};color:#fff;white-space:pre-wrap">${e(m.t)}</span>${extra}</div>`;
+const globo=(m,extra='')=>`<div style="margin:8px 0;text-align:${m.bot?'left':'right'}"><span style="display:inline-block;max-width:85%;text-align:left;padding:8px 12px;border-radius:12px;background:${m.bot?'#222':'#0d4373'};color:#fff;white-space:pre-wrap">${e(m.t)}${(m.fotos||[]).map(u=>`<img src="${e(u)}" alt="" style="display:block;max-width:100%;margin-top:6px;border-radius:8px">`).join('')}</span>${extra}</div>`;
 // ===== SALUDO =====
 let saludo='';
 function saludar(){let antes=0;try{antes=+localStorage.getItem('gc_visita')||0;localStorage.setItem('gc_visita',Date.now())}catch{}
@@ -839,17 +840,38 @@ function charlar(t){const c=clave(t);
  if(c.includes('quieneres'))return 'Soy Zumi, la asistente de la lista.';
  if(/^(adios|chao|bye)/.test(c))return azar(['¡Nos vemos!','¡Suerte con tus intentos!']);
  return null}
+const NUMS={un:1,uno:1,dos:2,tres:3,cuatro:4,cinco:5,diez:10,quince:15,veinte:20,treinta:30,cincuenta:50,cien:100};
+function normalizar(t){return t.trim().split('\n').map(x=>x.trim()
+ .replace(/^(?:oye\s+)?(?:zumi[,:]?\s+)?/i,'').replace(/^(?:por favor,?\s+|puedes\s+|podr[ií]as\s+|quiero que\s+|necesito que\s+)+/i,'').replace(/,?\s*por favor|[.!?¿¡]+$|^[¿¡]/gi,'')
+ .replace(/^(?:s[uú]beme|s[uú]be|subir)\s/i,'sube ').replace(/^(?:b[aá]jame|b[aá]ja|bajar)\s/i,'baja ').replace(/^(?:coloca|colocar|manda|mandar|poner|ponme|pon|mover|muevas?)\s/i,'mueve ')
+ .replace(/^(?:crees|créame|creame|hazme|haz|añade|crear|crea)\s+(\S+)\s+(?:puestos?|niveles?)/i,(_,n)=>'crear '+(NUMS[n.toLowerCase()]||n)+' puestos')
+ .replace(/\s+(?:de primero|al primero|al primer puesto|al inicio|arriba del todo)$/i,' al 1')).join('\n')}
+const esExtra=/^(crear|renombra|creador|verificador|video|descripci[oó]n|agrega victor)/i;
 async function extra(o,k){const lineas=o.split('\n').map(x=>x.trim()).filter(Boolean);let m;
- if(m=o.match(/^crea(?:r)?\s+(\d+)\s+puestos?(?:\s+vac[ií]os?)?$/i)){const c=+m[1];if(c<1||c>50)return 'Puedo crear de 1 a 50 puestos a la vez.';
+ if(m=o.match(/^crear\s+(\d+)\s+puestos(.*)$/i)){const c=+m[1];if(c<1||c>500)return 'Puedo crear de 1 a 500 puestos por vez.';
+  const pide=m[2].match(/(?:nombre|llamad[oa]s?|se llamen)\s+(?:de\s+)?(.+)$/i),raiz=pide?pide[1].replace(/["“”]/g,'').replace(/\s*\d+$/,'').trim():'Vacío';
   const base=orden(k).length;let num=0;const filas=[];
-  for(let i=1;i<=c;i++){do num++;while(D[k].some(n=>clave(n.nombre)==clave('Vacío '+num)));
-   filas.push({id:'n'+Date.now()+'_'+i,data:{nombre:'Vacío '+num,creador:'',verificador:'',victors:'',video:'',idgd:'',desc:'',pos:base+i}})}
-  ok(await sb.from(k).upsert(filas));await refrescar();return `${listo()} Creé ${c} puestos vacíos en ${L[k]}.`}
+  for(let i=1;i<=c;i++){do num++;while(D[k].some(n=>clave(n.nombre)==clave(raiz+' '+num)));
+   filas.push({id:'n'+Date.now()+'_'+i,data:{nombre:raiz+' '+num,creador:'',verificador:'',victors:'',video:'',idgd:'',desc:'',pos:base+i}})}
+  ok(await sb.from(k).upsert(filas));await refrescar();return `${listo()} Creé ${c} puestos en ${L[k]}: del ${filas[0].data.nombre} al ${filas[c-1].data.nombre}.`}
  if(/^renombra/i.test(o)){const usados=new Map();
   for(const x of lineas){const r=x.match(/^renombra(?:r)?\s+(.+?)\s+a\s+(.+)$/i);if(!r)throw new Error('Usa: renombrar Vacío 1 a Nombre nuevo');
    const n=D[k].find(y=>clave(y.nombre)==clave(r[1]));if(!n)throw new Error('No encontré "'+r[1]+'" en '+L[k]+'.');usados.set(n,r[2])}
   ok(await sb.from(k).upsert([...usados].map(([{id,...d},nombre])=>({id,data:{...d,nombre}}))));await refrescar();return `${listo()} Renombré ${usados.size}.`}
+ const cambiar=async(nombre,campo,valor)=>{const ks=[k,...Object.keys(L).filter(x=>x!=k)],l=ks.find(x=>D[x].some(n=>clave(n.nombre)==clave(nombre)));
+  if(!l)throw new Error('No encontré el nivel "'+nombre+'".');const{id,...d}=D[l].find(n=>clave(n.nombre)==clave(nombre));
+  d[campo]=campo=='victors'?[...lista(d.victors).filter(v=>clave(v)!=clave(valor)),valor].join(', '):valor;
+  ok(await sb.from(l).upsert([{id,data:d}]));await refrescar();return `${listo()} Actualicé ${d.nombre}.`};
+ if(m=o.match(/^(creador|verificador|video|descripci[oó]n)\s+de\s+(.+?)\s+es\s+(.+)$/i))return cambiar(m[2],/^desc/i.test(m[1])?'desc':m[1].toLowerCase(),m[3]);
+ if(m=o.match(/^agrega victor\s+(.+?)\s+a\s+(.+)$/i))return cambiar(m[2],'victors',m[1]);
  return null}
+let zPend=null;
+async function pensar(t,k){if(/^no[.!]?$/i.test(t))return 'Vale, no cambié nada.';
+ if(admin&&uid)try{const datos=Object.keys(L).map(x=>L[x]+':\n'+orden(x).map((n,i)=>`${i+1}. ${n.nombre} | creador ${n.creador||'-'} | verificador ${n.verificador||'-'} | victors ${n.victors||'-'} | ${pts(x,i)} pts`).join('\n')).join('\n');
+  const{data,error}=await sb.functions.invoke('bright-task',{body:{texto:t,contexto:`Lista elegida: ${L[k]}\n${datos}\nReglas:\n${reglas}`}});
+  if(!error&&data){if(admin&&data.orden){zPend={orden:data.orden,k};return `Voy a hacer esto en ${L[k]}:\n${data.orden}\n\n¿Confirmas? Responde "sí" o "no".`}
+   if(data.respuesta)return data.respuesta}}catch{}
+ return charlar(t)||responder(t)}
 function subirFotos(){if(!admin||botOcupado)return;const k=admK,escrito=zTxt.split('\n').map(x=>x.trim()).filter(Boolean);
  const f=document.createElement('input');f.type='file';f.accept='image/*';f.multiple=true;
  f.onchange=async()=>{const fotos=[...f.files];if(!fotos.length)return;botOcupado=true;let r;
@@ -883,19 +905,21 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('#zchat b
  if(a=='lista'){admK=b.dataset.k;zMenu=false}
  if(a=='voz'){botVoz=!botVoz;if(!botVoz)window.speechSynthesis?.cancel()}
  if(a=='borrar'){charla.length=1;zMenu=false}
- if(a=='enviar'){const t=zTxt.trim(),k=admK;if(!t||botOcupado)return;botOcupado=true;zTxt='';charla.push({bot:false,t});pintarZumi();let r;
-  try{const o=t.replace(/^zumi[,:]?\s*/i,'').replace(/[.!]+$/,'');
-   const creando=/^(crea|renombra)/i.test(o);
-   if(creando){if(!admin)r='Solo los administradores pueden hacer eso.';else{r=await extra(o,k);if(!r)throw new Error('Usa: crear 20 puestos')}}
+ if(a=='enviar'){let t=zTxt.trim(),k=admK;if(!t||botOcupado)return;botOcupado=true;zTxt='';charla.push({bot:false,t});pintarZumi();let r;
+  try{if(zPend){const p=zPend;zPend=null;if(/^(s[ií]|dale|confirmo)[.!]?$/i.test(t)){t=p.orden;k=p.k}}
+   const o=normalizar(t);
+   const creando=esExtra.test(o);
+   if(creando){if(!admin)r='Solo los administradores pueden hacer eso.';else{r=await extra(o,k);if(!r)throw new Error('No entendí. Prueba: crear 20 puestos con nombre preview')}}
    else if(zMover||/^(sube|baja|mueve|pon|intercambia|cambia|ordenar)(?![a-záéíóú])/i.test(o)){
     if(!admin)r='Solo los administradores pueden mover niveles.';
     else{const sirve=x=>{try{planBot(orden(x),o);return true}catch{return false}};
      const posibles=[k,...Object.keys(L).filter(x=>x!=k)].filter(sirve);
      const l=sirve(k)?k:posibles.length==1?posibles[0]:k;
      const c=await ejecutarBot(l,o);await refrescar();r=c?`${listo()} Cambié ${c} puestos en ${L[l]}.`:`Ya estaban en ese orden en ${L[l]}.`}}
-   else r=charlar(t)||responder(t)}
+   else r=await pensar(t,k)}
   catch(x){r='No pude hacerlo. '+x.message;zTxt=t}
-  charla.push({bot:true,t:r});charla.splice(1,Math.max(0,charla.length-20));botOcupado=false;if(botVoz)hablar(r)}
+  const fotos=Object.keys(L).flatMap(x=>D[x]).filter(n=>(n.img||n.banner)&&clave(n.nombre)&&clave(r).includes(clave(n.nombre))).sort((a,b)=>b.nombre.length-a.nombre.length).slice(0,2).flatMap(n=>[n.img,n.banner].filter(Boolean));
+  charla.push({bot:true,t:r,fotos});charla.splice(1,Math.max(0,charla.length-20));botOcupado=false;if(botVoz)hablar(r)}
  pintarZumi()});
 // ===== 9. BOTONES (guardar, editar, borrar) =====
 document.addEventListener('click',async ev=>{const art=ev.target.closest('article[data-ver]');if(art&&!ev.target.closest('a,button')){ver=art.dataset.ver;render();return scrollTo(0,0)}
